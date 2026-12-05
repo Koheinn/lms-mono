@@ -1,0 +1,28 @@
+{
+  "name": "lms-mono",
+  "private": true,
+  "version": "0.0.0",
+  "description": "LMS monorepo — admin-fe, client-fe, and NestJS backend",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:postgres": "docker compose up -d postgres",
+    "dev:backend": "pnpm --filter backend dev",
+    "dev:admin": "pnpm --filter admin-fe dev",
+    "dev:client": "pnpm --filter client-fe dev",
+    "build:backend": "pnpm --filter backend build",
+    "build:admin": "pnpm --filter admin-fe build",
+    "build:client": "pnpm --filter client-fe build",
+    "typecheck:admin": "pnpm --filter admin-fe typecheck",
+    "typecheck:client": "pnpm --filter client-fe typecheck",
+    "prisma:generate": "pnpm --filter backend prisma:generate",
+    "prisma:validate": "pnpm --filter backend prisma:validate",
+    "prisma:migrate:dev": "pnpm --filter backend prisma:migrate:dev",
+    "prisma:migrate:deploy": "pnpm --filter backend prisma:migrate:deploy",
+    "prisma:migrate:status": "pnpm --filter backend prisma:migrate:status"
+  }
+}

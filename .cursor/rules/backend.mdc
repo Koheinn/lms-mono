@@ -1,0 +1,14 @@
+---
+description: NestJS backend conventions
+globs: "backend/**/*.{ts,js}"
+alwaysApply: false
+---
+
+# Backend rules
+
+- Organize by domain modules under `modules/` (auth, users, courses, …).
+- Controllers thin; services own business rules; Prisma for persistence only.
+- REST under `/api/v1` with DTO validation, Swagger, and the response/error envelope in [api-architecture.md](../../docs/architecture/api-architecture.md).
+- Use auth + roles/permissions guards; default-deny protected routes.
+- Never return password hashes, refresh tokens, or secrets in responses/logs.
+- Centralize config via environment variables validated at boot.

@@ -1,0 +1,15 @@
+---
+description: Core LMS monorepo conventions for all work
+alwaysApply: true
+---
+
+# lms-mono project rules
+
+- Stack is fixed: Next.js + TS + Tailwind + Shadcn (frontends); NestJS + Prisma + PostgreSQL (backend); pnpm workspaces; Docker Compose for local Postgres.
+- Do not add Turborepo, Nx, or `packages/` without approval. See `docs/decisions/architecture-decisions.md`.
+- Read `AGENTS.md` and relevant `docs/architecture/*` before implementing.
+- Plan multi-file work; prefer minimal diffs; no speculative features.
+- Never commit `.env`, secrets, or real OAuth credentials. Use `.env.example` placeholders only.
+- NestJS is the auth authority; frontends use HTTP-only cookies — never store tokens in `localStorage`.
+- Apps live in `admin-fe/`, `client-fe/`, `backend/` only until a shared package is justified.
+- Report changed files and key decisions when finishing a task. Do not claim tests ran unless they did.

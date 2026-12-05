@@ -1,0 +1,13 @@
+---
+description: PostgreSQL and Prisma conventions
+globs: "backend/**/prisma/**/*.{prisma,sql,ts}"
+alwaysApply: false
+---
+
+# Database rules
+
+- Prisma is the only ORM. Schema/migrations live under `backend/prisma/` when introduced.
+- Follow the logical model in [database-design.md](../../docs/architecture/database-design.md): UUIDs, explicit uniques, FK indexes.
+- Store refresh tokens hashed; never store plaintext secrets in rows.
+- Prefer additive migrations; do not reset prod-like data casually.
+- Do not invent tables outside documented domains without an ADR update.

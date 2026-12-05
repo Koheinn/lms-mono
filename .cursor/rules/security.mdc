@@ -1,0 +1,14 @@
+---
+description: Security and secret-handling requirements
+alwaysApply: true
+---
+
+# Security rules
+
+- Never commit `.env`, private keys, or real OAuth client secrets. Placeholders only in `.env.example`.
+- Access token: short-lived JWT in HTTP-only cookie. Refresh: opaque, rotated, hashed in DB; detect reuse and revoke session family.
+- CSRF: SameSite cookies plus Origin allowlist and/or CSRF token for mutating requests.
+- OAuth: validate one-time `state`; use PKCE where supported; callbacks terminate on NestJS.
+- **Do not auto-link accounts solely on matching unverified emails.** Require verified email or authenticated link flow.
+- If OAuth omits email, require verified email capture before privileged actions.
+- Review auth, cookie, CORS, and RBAC changes as security-sensitive.

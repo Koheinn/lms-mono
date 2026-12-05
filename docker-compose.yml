@@ -1,0 +1,97 @@
+# Local development Compose stack.
+# Production orchestration is intentionally separate and not defined here.
+#
+# Usage:
+#   cp .env.example .env
+#   docker compose up -d postgres
+#
+# App services are declared for future Dockerfiles; they are not required
+# until Next.js / NestJS apps are scaffolded.
+
+name: lms-mono
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Optional: create `.env` from `.env.example` to override defaults below.
+    # `env_file` is omitted so Compose validates without a local `.env`.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+      POSTGRES_DB: ${POSTGRES_DB:-lms}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lms} -d ${POSTGRES_DB:-lms}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - lms_net
+
+  # --- Future application services (uncomment / flesh out after scaffolding) ---
+  # backend:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile.dev
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     DATABASE_URL: postgresql://${POSTGRES_USER:-lms}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/${POSTGRES_DB:-lms}?schema=public
+  #     POSTGRES_HOST: postgres
+  #   ports:
+  #     - "${BACKEND_PORT:-4000}:4000"
+  #   volumes:
+  #     - ./backend:/app
+  #     - /app/node_modules
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   networks:
+  #     - lms_net
+  #
+  # admin-fe:
+  #   build:
+  #     context: ./admin-fe
+  #     dockerfile: Dockerfile.dev
+  #   environment:
+  #     NEXT_PUBLIC_API_BASE_URL: http://localhost:4000/api/v1
+  #   ports:
+  #     - "3000:3000"
+  #   volumes:
+  #     - ./admin-fe:/app
+  #     - /app/node_modules
+  #     - /app/.next
+  #   depends_on:
+  #     - backend
+  #   networks:
+  #     - lms_net
+  #
+  # client-fe:
+  #   build:
+  #     context: ./client-fe
+  #     dockerfile: Dockerfile.dev
+  #   environment:
+  #     NEXT_PUBLIC_API_BASE_URL: http://localhost:4000/api/v1
+  #   ports:
+  #     - "3001:3001"
+  #   volumes:
+  #     - ./client-fe:/app
+  #     - /app/node_modules
+  #     - /app/.next
+  #   depends_on:
+  #     - backend
+  #   networks:
+  #     - lms_net
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  lms_net:
+    driver: bridge

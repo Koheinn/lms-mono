@@ -1,0 +1,4 @@
+packages:
+  - "admin-fe"
+  - "client-fe"
+  - "backend"

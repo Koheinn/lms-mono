@@ -1,0 +1,14 @@
+---
+description: Next.js frontend conventions for admin-fe and client-fe
+globs: "{admin-fe,client-fe}/**/*.{ts,tsx,js,jsx,css}"
+alwaysApply: false
+---
+
+# Frontend rules
+
+- Use App Router and feature folders (`features/<domain>/`). Keep `app/` routes thin.
+- Shadcn/Tailwind per app; do not create a shared UI package unless duplication is proven.
+- Call NestJS with `credentials: 'include'`. No auth tokens in `localStorage` or JS-readable cookies.
+- Protect routes via `/auth/me` (or equivalent); never treat UI hiding as authorization.
+- Follow [frontend-architecture.md](../../docs/architecture/frontend-architecture.md) and [api-architecture.md](../../docs/architecture/api-architecture.md).
+- Avoid unnecessary dependencies; match existing component patterns once scaffolded.
