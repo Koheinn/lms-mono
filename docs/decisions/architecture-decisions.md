@@ -131,3 +131,27 @@ This log records significant decisions, alternatives considered, and why the cho
 **Alternatives:** Separate link callback URLs (extra provider redirect registration); email-only auto-link.
 
 **Rationale:** Preserves existing redirect URIs, keeps CSRF/replay controls, and hard-separates login from linking.
+
+## ADR-013: Published course edits require re-review
+
+**Status:** Accepted (Phase 5)
+
+**Context:** Instructors need to fix published content without silently bypassing admin moderation.
+
+**Decision:** Instructors may edit metadata/curriculum only while a course is `DRAFT` or `REJECTED`. `PUBLISHED` courses must be unpublished to `DRAFT` (clears `publishedAt`) before edits; re-publication requires admin approval again. `PENDING_REVIEW` courses may be withdrawn to `DRAFT` but not edited while pending. Admins cannot approve/reject their own instructor courses.
+
+**Alternatives:** Allow silent published edits; versioned published snapshots with pending draft side-cars.
+
+**Rationale:** Keeps moderation honest with a simple state machine; versioning can be added later if needed.
+
+## ADR-014: Free-only enrollments in Phase 5
+
+**Status:** Accepted (Phase 5)
+
+**Context:** Learning flows need enrollments and progress before payments.
+
+**Decision:** Course `price` is forced to `0.00`. Only `STUDENT` accounts may enroll in `PUBLISHED` courses. Unique `(studentId, courseId)`. No checkout, coupons, or subscriptions.
+
+**Alternatives:** Stub paid checkout; skip enrollments until payments.
+
+**Rationale:** Unlocks curriculum access and progress without introducing payment risk or PCI scope.

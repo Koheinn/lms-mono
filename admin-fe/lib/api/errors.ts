@@ -30,6 +30,10 @@ export function parseApiError(status: number, body: unknown): ApiError {
   });
 }
 
+export function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
 export function getErrorMessage(error: unknown, fallback?: string): string {
   if (error instanceof ApiError) {
     return error.message;

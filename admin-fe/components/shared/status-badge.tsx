@@ -1,30 +1,26 @@
 import { Badge } from "@/components/ui/badge";
-import type {
-  CourseStatus,
-  UserRole,
-  UserStatus,
-} from "@/lib/mock/admin-data";
-import type { ApplicationStatus as ApiApplicationStatus } from "@/lib/api/instructor-applications";
-
-type LegacyApplicationStatus = "pending" | "approved" | "rejected";
-type ApplicationStatus = ApiApplicationStatus | LegacyApplicationStatus;
+import type { CourseStatus } from "@/lib/api/admin-courses";
+import type { ApplicationStatus } from "@/lib/api/instructor-applications";
+import type { UserAccountStatus, UserRole } from "@/lib/api/types";
+import { formatEnumLabel } from "@/lib/format";
 
 const roleStyles: Record<UserRole, string> = {
-  admin: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
-  instructor: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
-  student: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+  ADMIN: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+  INSTRUCTOR: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+  STUDENT: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
 };
 
-const userStatusStyles: Record<UserStatus, string> = {
-  active: "bg-emerald-100 text-emerald-800",
-  disabled: "bg-zinc-100 text-zinc-700",
-  pending: "bg-amber-100 text-amber-900",
+const userStatusStyles: Record<UserAccountStatus, string> = {
+  ACTIVE: "bg-emerald-100 text-emerald-800",
+  SUSPENDED: "bg-zinc-200 text-zinc-800",
 };
 
 const courseStatusStyles: Record<CourseStatus, string> = {
-  published: "bg-emerald-100 text-emerald-800",
-  draft: "bg-amber-100 text-amber-900",
-  archived: "bg-zinc-100 text-zinc-700",
+  PUBLISHED: "bg-emerald-100 text-emerald-800",
+  DRAFT: "bg-zinc-100 text-zinc-700",
+  PENDING_REVIEW: "bg-amber-100 text-amber-900",
+  REJECTED: "bg-rose-100 text-rose-800",
+  ARCHIVED: "bg-zinc-200 text-zinc-700",
 };
 
 const applicationStatusStyles: Record<string, string> = {
@@ -39,15 +35,15 @@ const applicationStatusStyles: Record<string, string> = {
 export function RoleBadge({ role }: { role: UserRole }) {
   return (
     <Badge variant="secondary" className={roleStyles[role]}>
-      {role}
+      {formatEnumLabel(role)}
     </Badge>
   );
 }
 
-export function UserStatusBadge({ status }: { status: UserStatus }) {
+export function UserStatusBadge({ status }: { status: UserAccountStatus }) {
   return (
     <Badge variant="secondary" className={userStatusStyles[status]}>
-      {status}
+      {formatEnumLabel(status)}
     </Badge>
   );
 }
@@ -55,7 +51,7 @@ export function UserStatusBadge({ status }: { status: UserStatus }) {
 export function CourseStatusBadge({ status }: { status: CourseStatus }) {
   return (
     <Badge variant="secondary" className={courseStatusStyles[status]}>
-      {status}
+      {formatEnumLabel(status)}
     </Badge>
   );
 }
@@ -63,7 +59,7 @@ export function CourseStatusBadge({ status }: { status: CourseStatus }) {
 export function ApplicationStatusBadge({
   status,
 }: {
-  status: ApplicationStatus;
+  status: ApplicationStatus | "pending" | "approved" | "rejected";
 }) {
   return (
     <Badge

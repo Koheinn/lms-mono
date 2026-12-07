@@ -6,9 +6,9 @@ Production-oriented Learning Management System monorepo.
 
 | Path | Purpose |
 |------|---------|
-| `admin-fe/` | Admin dashboard (Next.js) — not scaffolded yet |
-| `client-fe/` | Learner application (Next.js) — not scaffolded yet |
-| `backend/` | REST API (NestJS + Prisma + PostgreSQL) — not scaffolded yet |
+| `admin-fe/` | Admin dashboard (Next.js) |
+| `client-fe/` | Learner + instructor application (Next.js) |
+| `backend/` | REST API (NestJS + Prisma + PostgreSQL) |
 
 ## Stack
 
@@ -20,11 +20,10 @@ Production-oriented Learning Management System monorepo.
 
 ## Current status
 
-- Architecture documentation, Cursor rules/skills, and Docker Compose for PostgreSQL
-- **Phase 1:** `backend/` NestJS foundation (config, Prisma connectivity, health, Swagger)
-- **Phase 2–3:** `admin-fe` and `client-fe` Next.js apps with indigo LMS UI (mock data)
-- **Phase 4A:** Prisma identity/auth schema migrated (users, OAuth, refresh sessions, instructor applications)
-- Auth HTTP endpoints, OAuth callbacks, and course-domain models are **not** implemented yet
+- **Phases 1–4:** Auth, sessions, OAuth, profile/security
+- **Phase 5A:** Instructor applications (student submit + admin review)
+- **Phase 5B–G:** Categories, course moderation, curriculum, free enrollment, learning progress, admin platform management
+- Payments, coupons, and subscriptions are **not** implemented
 
 ## Documentation
 
@@ -48,6 +47,7 @@ cp .env.example .env
 pnpm install
 pnpm docker:postgres
 pnpm prisma:generate
+pnpm prisma:migrate:deploy
 pnpm dev:backend
 pnpm dev:admin
 pnpm dev:client

@@ -16,22 +16,22 @@ PostgreSQL via **Prisma** (approved). This document is the logical model only �
 
 | Entity | Purpose |
 |--------|---------|
-| `users` | Core identity (password optional for OAuth-only) |
-| `roles` | Named roles (`admin`, `instructor`, `student`) |
-| `permissions` | Fine-grained capabilities |
-| `user_roles` | User ↔ role assignment |
-| `role_permissions` | Role ↔ permission assignment |
+| `users` | Core identity (password optional for OAuth-only); single `role` enum in Phase 4A–5 |
 | `oauth_accounts` | External IdP identities linked to users |
 | `oauth_states` | One-time OAuth `state` hashes (replay protection) |
 | `email_verification_tokens` | Hashed email verification tokens |
 | `password_reset_tokens` | Hashed password reset tokens |
-| `sessions` | Refresh-token sessions / device logins |
-| `categories` | Course taxonomy |
-| `courses` | Course catalog entries |
-| `lessons` | Ordered content within a course |
-| `enrollments` | Student enrollment in a course |
-| `learning_progress` | Per-lesson progress for an enrollment |
+| `refresh_sessions` | Refresh-token sessions / device logins |
 | `instructor_applications` | Student applications to become instructors (Phase 5A) |
+| `course_categories` | Course taxonomy (Phase 5B) |
+| `courses` | Course catalog entries with moderation status (Phase 5C) |
+| `course_sections` | Ordered sections within a course (Phase 5D) |
+| `course_lessons` | Ordered lessons within a section (Phase 5D) |
+| `enrollments` | Student enrollment in a course (Phase 5E) |
+| `lesson_progress` | Per-lesson progress for an enrollment (Phase 5F) |
+| `audit_logs` | Admin-sensitive action audit trail (Phase 5G) |
+
+Multi-role join tables (`roles` / `permissions` / `user_roles`) remain deferred — see ADR-011.
 
 ## Entity relationships
 
@@ -333,4 +333,27 @@ Phase 4D also adds `users.token_version` (integer, default 0) for access-JWT inv
 - Partial unique index: one `PENDING` application per `user_id`
 - Check: `reviewed_by_id IS NULL OR reviewed_by_id <> user_id` (no self-review)
 
-Course catalog tables (`categories`, `courses`, `lessons`, `enrollments`, `learning_progress`) are still deferred.
+## Phase 5 status (course domain)
+
+Implemented in migration `20261207140000_course_domain_phase5`:
+
+| Model | Table |
+|-------|-------|
+| `CourseCategory` | `course_categories` |
+| `Course` | `courses` |
+| `CourseSection` | `course_sections` |
+| `CourseLesson` | `course_lessons` |
+| `Enrollment` | `enrollments` |
+| `LessonProgress` | `lesson_progress` |
+| `AuditLog` | `audit_logs` |
+
+**Key constraints**
+
+- Unique course slug; unique category name/slug
+- Unique `(course_id, position)` for sections; unique `(section_id, position)` for lessons
+- Unique `(student_id, course_id)` enrollments
+- Unique `(enrollment_id, lesson_id)` progress
+- Check: course `reviewed_by_id` cannot equal `instructor_id`
+- Category delete is restricted while courses reference it (app soft-deactivates)
+
+**Moderation policy:** editable in `DRAFT`/`REJECTED` only; `PUBLISHED` edits require unpublish → re-submit → admin approve (ADR-013).

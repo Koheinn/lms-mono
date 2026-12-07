@@ -6,6 +6,7 @@ import {
   BookOpen,
   ClipboardList,
   LayoutDashboard,
+  Tags,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/users", label: "Users", icon: Users },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/categories", label: "Categories", icon: Tags },
   {
     href: "/instructor-applications",
     label: "Applications",

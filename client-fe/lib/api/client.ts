@@ -107,6 +107,71 @@ export async function apiRequest<T>(
   return parsed as T;
 }
 
+export type PaginationMeta = {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+};
+
+/** Like apiRequest, but preserves pagination meta from the Nest envelope. */
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ data: T; meta: PaginationMeta | null }> {
+  const { method = "GET", body, signal, retryOnUnauthorized = true } = options;
+  const headers: HeadersInit = {
+    Accept: "application/json",
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+    method,
+    credentials: "include",
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+
+  if (response.status === 401 && retryOnUnauthorized && path !== "/auth/refresh") {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      return apiRequestWithMeta<T>(path, {
+        ...options,
+        retryOnUnauthorized: false,
+      });
+    }
+  }
+
+  const text = await response.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!response.ok) {
+    throw parseApiError(response.status, parsed);
+  }
+
+  if (
+    parsed !== null &&
+    typeof parsed === "object" &&
+    "data" in parsed &&
+    "meta" in parsed
+  ) {
+    const envelope = parsed as ApiSuccess<T> & { meta: PaginationMeta | null };
+    return { data: envelope.data, meta: envelope.meta };
+  }
+
+  return { data: parsed as T, meta: null };
+}
+
 export async function apiRequestSafe<T>(
   path: string,
   options?: RequestOptions,

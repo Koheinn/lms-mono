@@ -62,7 +62,7 @@ export function SiteFooter() {
       <Separator />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© {new Date().getFullYear()} NovaLearn. All rights reserved.</p>
-        <p>UI prototype · authentication and payments not connected</p>
+        <p>Catalog and learning use the NovaLearn API. Payments are not part of this release.</p>
       </div>
     </footer>
   );

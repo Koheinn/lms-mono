@@ -53,4 +53,6 @@ Rules stay short; detailed rationale lives in `docs/`. Skills should link to doc
 
 ## Current phase
 
-Phases 1–5A (identity/auth through instructor application submit + admin review) are in place. Do **not** implement course-domain Prisma models, payments, or learning progress unless explicitly asked.
+Phases 1–5 (identity/auth, instructor applications, categories, courses, curriculum, free enrollment, learning progress, and admin platform management) are in place.
+
+Do **not** implement payments, coupons, subscriptions, paid checkout, or multi-role RBAC tables unless explicitly asked.

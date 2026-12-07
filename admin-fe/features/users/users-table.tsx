@@ -1,15 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -27,56 +20,103 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  RoleBadge,
-  UserStatusBadge,
-} from "@/components/shared/status-badge";
-import {
-  formatDate,
-  getInitials,
-  mockUsers,
-  type UserRole,
-  type UserStatus,
-} from "@/lib/mock/admin-data";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { InlineNotice, Pager, PanelMessage } from "@/components/shared/feedback";
+import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
+import { useAuth } from "@/features/auth/auth-provider";
+import { getErrorMessage, isAbortError } from "@/lib/api/errors";
+import { listAdminUsers, type AdminUser } from "@/lib/api/admin-users";
+import type { UserAccountStatus, UserRole } from "@/lib/api/types";
+import { formatDate, initials } from "@/lib/format";
+import { UserStatusDialog } from "./user-status-dialog";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
-export function UsersTable() {
+type RoleFilter = UserRole | "ALL";
+type StatusFilter = UserAccountStatus | "ALL";
+type StatusAction = "suspend" | "reactivate";
+
+export function UsersTable({ initialRole = "ALL" }: { initialRole?: RoleFilter }) {
+  const { user: currentUser } = useAuth();
+  const [draftQuery, setDraftQuery] = useState("");
   const [query, setQuery] = useState("");
-  const [role, setRole] = useState<UserRole | "all">("all");
-  const [status, setStatus] = useState<UserStatus | "all">("all");
+  const [role, setRole] = useState<RoleFilter>(initialRole);
+  const [status, setStatus] = useState<StatusFilter>("ALL");
   const [page, setPage] = useState(1);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [target, setTarget] = useState<AdminUser | null>(null);
+  const [action, setAction] = useState<StatusAction | null>(null);
 
-  const filtered = useMemo(() => {
-    return mockUsers.filter((user) => {
-      const matchesQuery =
-        user.fullName.toLowerCase().includes(query.toLowerCase()) ||
-        user.email.toLowerCase().includes(query.toLowerCase());
-      const matchesRole = role === "all" || user.role === role;
-      const matchesStatus = status === "all" || user.status === status;
-      return matchesQuery && matchesRole && matchesStatus;
-    });
-  }, [query, role, status]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setQuery(draftQuery.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageItems = filtered.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await listAdminUsers({
+          q: query || undefined,
+          role: role === "ALL" ? undefined : role,
+          status: status === "ALL" ? undefined : status,
+          page,
+          pageSize: PAGE_SIZE,
+          signal,
+        });
+        if (signal.aborted) return;
+        setUsers(result.data);
+        setTotalPages(result.meta?.totalPages ?? 1);
+        setTotalItems(result.meta?.totalItems ?? result.data.length);
+      } catch (err) {
+        if (signal.aborted || isAbortError(err)) return;
+        setError(getErrorMessage(err, "Unable to load users"));
+        setUsers([]);
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    },
+    [page, query, role, status],
   );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load, reloadKey]);
+
+  function openAction(user: AdminUser, next: StatusAction) {
+    if (currentUser?.id === user.id) return;
+    setTarget(user);
+    setAction(next);
+    setMessage(null);
+  }
 
   return (
     <div className="space-y-4">
+      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+      {message ? <InlineNotice tone="success">{message}</InlineNotice> : null}
+      <p className="text-sm text-muted-foreground">
+        You cannot suspend your own account. That action stays disabled on your row.
+      </p>
+
       <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm md:grid-cols-3">
-        <div className="space-y-2 md:col-span-1">
+        <div className="space-y-2">
           <Label htmlFor="user-search">Search</Label>
           <Input
             id="user-search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
+            value={draftQuery}
+            onChange={(event) => setDraftQuery(event.target.value)}
             placeholder="Name or email"
           />
         </div>
@@ -85,7 +125,7 @@ export function UsersTable() {
           <Select
             value={role}
             onValueChange={(value) => {
-              setRole((value as UserRole | "all" | null) ?? "all");
+              setRole((value as RoleFilter | null) ?? "ALL");
               setPage(1);
             }}
           >
@@ -93,10 +133,10 @@ export function UsersTable() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="student">Student</SelectItem>
-              <SelectItem value="instructor">Instructor</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
+              <SelectItem value="ALL">All roles</SelectItem>
+              <SelectItem value="STUDENT">Student</SelectItem>
+              <SelectItem value="INSTRUCTOR">Instructor</SelectItem>
+              <SelectItem value="ADMIN">Admin</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -105,7 +145,7 @@ export function UsersTable() {
           <Select
             value={status}
             onValueChange={(value) => {
-              setStatus((value as UserStatus | "all" | null) ?? "all");
+              setStatus((value as StatusFilter | null) ?? "ALL");
               setPage(1);
             }}
           >
@@ -113,119 +153,120 @@ export function UsersTable() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="disabled">Disabled</SelectItem>
+              <SelectItem value="ALL">All statuses</SelectItem>
+              <SelectItem value="ACTIVE">Active</SelectItem>
+              <SelectItem value="SUSPENDED">Suspended</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>User</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="hidden md:table-cell">Joined</TableHead>
-              <TableHead className="w-12">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pageItems.length === 0 ? (
+      {loading ? (
+        <PanelMessage>Loading users…</PanelMessage>
+      ) : users.length === 0 ? (
+        <PanelMessage>No users match the current filters.</PanelMessage>
+      ) : (
+        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                  No users match the current filters.
-                </TableCell>
+                <TableHead>User</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="hidden md:table-cell">Joined</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
-            ) : (
-              pageItems.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar className="size-9">
-                        <AvatarFallback className="bg-primary/10 text-primary">
-                          {getInitials(user.fullName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{user.fullName}</p>
-                        <p className="text-xs text-muted-foreground">{user.email}</p>
+            </TableHeader>
+            <TableBody>
+              {users.map((user) => {
+                const isSelf = currentUser?.id === user.id;
+                return (
+                  <TableRow key={user.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-9">
+                          <AvatarFallback className="bg-primary/10 text-primary">
+                            {initials(user.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-medium">{user.name}</p>
+                          <p className="text-xs text-muted-foreground">{user.email}</p>
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <RoleBadge role={user.role} />
-                  </TableCell>
-                  <TableCell>
-                    <UserStatusBadge status={user.status} />
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell text-muted-foreground">
-                    {formatDate(user.createdAt)}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
+                    </TableCell>
+                    <TableCell>
+                      <RoleBadge role={user.role} />
+                    </TableCell>
+                    <TableCell>
+                      <UserStatusBadge status={user.status} />
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground md:table-cell">
+                      {formatDate(user.createdAt)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          render={<Link href={`/users/${user.id}`} />}
+                        >
+                          View
+                        </Button>
+                        {isSelf ? (
+                          <span className="self-center text-xs text-muted-foreground">
+                            Your account
+                          </span>
+                        ) : user.status === "SUSPENDED" ? (
+                          <Button size="sm" onClick={() => openAction(user, "reactivate")}>
+                            Reactivate
+                          </Button>
+                        ) : (
                           <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Actions for ${user.fullName}`}
-                          />
-                        }
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>
-                          View profile (UI prototype)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          Edit details (UI prototype)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem disabled={user.role === "admin"}>
-                          Change status (UI prototype)
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Showing {pageItems.length} of {filtered.length} users
-        </p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage <= 1}
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-          >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {currentPage} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage >= totalPages}
-            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-          >
-            Next
-          </Button>
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => openAction(user, "suspend")}
+                          >
+                            Suspend
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
-      </div>
+      )}
+
+      <Pager
+        page={page}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        loading={loading}
+        onPage={setPage}
+      />
+
+      <UserStatusDialog
+        user={target}
+        action={action}
+        open={target !== null && action !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setTarget(null);
+            setAction(null);
+          }
+        }}
+        onCompleted={(updated) => {
+          setMessage(
+            updated.status === "SUSPENDED"
+              ? `${updated.name} is suspended.`
+              : `${updated.name} is active again.`,
+          );
+          setReloadKey((value) => value + 1);
+        }}
+      />
     </div>
   );
 }

@@ -14,50 +14,86 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAuth } from "@/features/auth/auth-provider";
+import type { UserRole } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-const links = [
-  { href: "/", label: "Home" },
+type NavLink = {
+  href: string;
+  label: string;
+  exact?: boolean;
+};
+
+const guestLinks: NavLink[] = [
+  { href: "/", label: "Home", exact: true },
   { href: "/courses", label: "Explore Courses" },
   { href: "/categories", label: "Categories" },
   { href: "/about", label: "About" },
-] as const;
+];
+
+function linksFor(role: UserRole | null, authenticated: boolean): NavLink[] {
+  if (!authenticated || !role) return guestLinks;
+  if (role === "INSTRUCTOR") {
+    return [
+      { href: "/instructor", label: "Instructor", exact: true },
+      { href: "/instructor/courses", label: "My courses" },
+      { href: "/courses", label: "Explore Courses" },
+      { href: "/profile", label: "Profile" },
+    ];
+  }
+  if (role === "STUDENT") {
+    return [
+      { href: "/dashboard", label: "Dashboard" },
+      { href: "/my-courses", label: "My courses" },
+      { href: "/courses", label: "Explore Courses" },
+      { href: "/instructor/apply", label: "Become instructor" },
+    ];
+  }
+  return [
+    { href: "/courses", label: "Explore Courses" },
+    { href: "/categories", label: "Categories" },
+    { href: "/profile", label: "Profile" },
+  ];
+}
+
+function isActive(pathname: string, link: NavLink): boolean {
+  if (link.exact || link.href === "/") return pathname === link.href;
+  return pathname === link.href || pathname.startsWith(`${link.href}/`);
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { status, user, isAuthenticated, logout } = useAuth();
+  const links = linksFor(user?.role ?? null, isAuthenticated);
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
         <Brand />
 
-        <nav
-          aria-label="Primary"
-          className="ml-4 hidden items-center gap-1 md:flex"
-        >
-          {links.map((link) => {
-            const active =
-              link.href === "/"
-                ? pathname === "/"
-                : pathname === link.href || pathname.startsWith(`${link.href}/`);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
-                )}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
+        <nav aria-label="Primary" className="ml-4 hidden items-center gap-1 md:flex">
+          {status === "loading" ? (
+            <span className="px-3 text-sm text-muted-foreground">…</span>
+          ) : (
+            links.map((link) => {
+              const active = isActive(pathname, link);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
+                  )}
+                >
+                  {link.label}
+                </Link>
+              );
+            })
+          )}
         </nav>
 
         <div className="ml-auto hidden items-center gap-2 md:flex">
@@ -65,11 +101,6 @@ export function SiteHeader() {
             <span className="text-sm text-muted-foreground">…</span>
           ) : isAuthenticated && user ? (
             <>
-              {user.role === "STUDENT" ? (
-                <Button variant="ghost" render={<Link href="/instructor/apply" />}>
-                  Become an instructor
-                </Button>
-              ) : null}
               <Button variant="ghost" render={<Link href="/profile" />}>
                 {user.name}
               </Button>
@@ -123,23 +154,23 @@ export function SiteHeader() {
                   {link.label}
                 </Link>
               ))}
+              {links.some((link) => link.href === "/categories") ? null : (
+                <Link
+                  href="/categories"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                >
+                  Categories
+                </Link>
+              )}
               {isAuthenticated ? (
                 <>
-                  {user?.role === "STUDENT" ? (
-                    <Link
-                      href="/instructor/apply"
-                      onClick={() => setOpen(false)}
-                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
-                    >
-                      Become an instructor
-                    </Link>
-                  ) : null}
                   <Link
                     href="/profile"
                     onClick={() => setOpen(false)}
                     className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                   >
-                    Profile
+                    {user?.name ?? "Profile"}
                   </Link>
                   <Link
                     href="/profile/security"

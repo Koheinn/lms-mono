@@ -6,9 +6,15 @@ import { join } from 'node:path';
 import configuration from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { AdminModule } from './modules/admin/admin.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { CoursesModule } from './modules/courses/courses.module';
+import { CurriculumModule } from './modules/curriculum/curriculum.module';
+import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { HealthModule } from './modules/health/health.module';
 import { InstructorApplicationsModule } from './modules/instructor-applications/instructor-applications.module';
+import { LearningModule } from './modules/learning/learning.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -32,9 +38,15 @@ import { PrismaModule } from './prisma/prisma.module';
       },
     ]),
     PrismaModule,
+    AuditModule,
     AuthModule,
     UsersModule,
     InstructorApplicationsModule,
+    CategoriesModule,
+    CoursesModule,
+    CurriculumModule,
+    EnrollmentsModule,
+    LearningModule,
     AdminModule,
     HealthModule,
   ],
