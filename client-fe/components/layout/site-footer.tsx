@@ -37,9 +37,7 @@ export function SiteFooter() {
             A professional learning platform for structured courses, thoughtful
             instruction, and clear progress.
           </p>
-          <p className="text-xs text-muted-foreground">
-            Contact placeholder: support@example.com
-          </p>
+          <p className="text-xs text-muted-foreground">Contact: support@localhost</p>
         </div>
         {footerGroups.map((group) => (
           <div key={group.title} className="space-y-3">
@@ -62,7 +60,7 @@ export function SiteFooter() {
       <Separator />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© {new Date().getFullYear()} NovaLearn. All rights reserved.</p>
-        <p>Catalog and learning use the NovaLearn API. Payments are not part of this release.</p>
+        <p>Paid courses use KPay screenshot verification before an admin enrolls you.</p>
       </div>
     </footer>
   );

@@ -21,7 +21,8 @@ describe('CoursesService', () => {
     $transaction: jest.fn(),
   };
   const audit = { record: jest.fn(), recordInTx: jest.fn() };
-  const service = new CoursesService(prisma as never, audit as never);
+  const config = { get: jest.fn().mockReturnValue(undefined) };
+  const service = new CoursesService(prisma as never, audit as never, config as never);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -169,11 +170,14 @@ describe('CoursesService', () => {
         where: { id: 'course-1', status: CourseStatus.PENDING_REVIEW },
         data: expect.objectContaining({
           status: CourseStatus.PUBLISHED,
-          price: 0,
           reviewedById: admin.id,
         }),
       }),
     );
+    const approveData = prisma.course.updateMany.mock.calls[0]?.[0]?.data as {
+      price?: number;
+    };
+    expect(approveData.price).toBeUndefined();
     expect(audit.recordInTx).toHaveBeenCalledWith(
       prisma,
       expect.objectContaining({ action: 'course.approve' }),

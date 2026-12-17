@@ -30,6 +30,14 @@ describe('InstructorApplicationsService', () => {
     status: UserAccountStatus.ACTIVE,
   };
 
+  const applicationInput = {
+    qualifications: 'x'.repeat(25),
+    experience: 'y'.repeat(25),
+    motivation: 'z'.repeat(25),
+    specialty: 'Web development',
+    yearsExperience: 4,
+  };
+
   const prisma = {
     instructorApplication: {
       findFirst: jest.fn(),
@@ -42,6 +50,7 @@ describe('InstructorApplicationsService', () => {
     },
     user: {
       updateMany: jest.fn(),
+      findUnique: jest.fn(),
     },
     $transaction: jest.fn(),
   };
@@ -60,9 +69,7 @@ describe('InstructorApplicationsService', () => {
       prisma.instructorApplication.create.mockResolvedValue({
         id: 'app-1',
         userId: student.id,
-        qualifications: 'x'.repeat(25),
-        experience: 'y'.repeat(25),
-        motivation: 'z'.repeat(25),
+        ...applicationInput,
         status: InstructorApplicationStatus.PENDING,
         reviewedById: null,
         reviewedAt: null,
@@ -72,9 +79,7 @@ describe('InstructorApplicationsService', () => {
       });
 
       const result = await service.submit(student as never, {
-        qualifications: 'x'.repeat(25),
-        experience: 'y'.repeat(25),
-        motivation: 'z'.repeat(25),
+        ...applicationInput,
       });
 
       expect(result.status).toBe(InstructorApplicationStatus.PENDING);
@@ -88,19 +93,11 @@ describe('InstructorApplicationsService', () => {
 
     it('rejects instructors and admins', async () => {
       await expect(
-        service.submit(instructor as never, {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-        }),
+        service.submit(instructor as never, applicationInput),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       await expect(
-        service.submit(admin as never, {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-        }),
+        service.submit(admin as never, applicationInput),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
@@ -111,11 +108,7 @@ describe('InstructorApplicationsService', () => {
       });
 
       await expect(
-        service.submit(student as never, {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-        }),
+        service.submit(student as never, applicationInput),
       ).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'PENDING_APPLICATION_EXISTS' }),
       });
@@ -128,9 +121,7 @@ describe('InstructorApplicationsService', () => {
       prisma.instructorApplication.create.mockResolvedValue({
         id: 'app-2',
         userId: student.id,
-        qualifications: 'x'.repeat(25),
-        experience: 'y'.repeat(25),
-        motivation: 'z'.repeat(25),
+        ...applicationInput,
         status: InstructorApplicationStatus.PENDING,
         reviewedById: null,
         reviewedAt: null,
@@ -140,11 +131,7 @@ describe('InstructorApplicationsService', () => {
       });
 
       await expect(
-        service.submit(student as never, {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-        }),
+        service.submit(student as never, applicationInput),
       ).resolves.toMatchObject({ id: 'app-2' });
     });
 
@@ -157,11 +144,7 @@ describe('InstructorApplicationsService', () => {
         });
 
       await expect(
-        service.submit(student as never, {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-        }),
+        service.submit(student as never, applicationInput),
       ).rejects.toMatchObject({
         response: expect.objectContaining({
           code: 'ALREADY_APPROVED_INSTRUCTOR',
@@ -176,11 +159,7 @@ describe('InstructorApplicationsService', () => {
       prisma.instructorApplication.create.mockRejectedValue({ code: 'P2002' });
 
       await expect(
-        service.submit(student as never, {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-        }),
+        service.submit(student as never, applicationInput),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -189,9 +168,7 @@ describe('InstructorApplicationsService', () => {
       prisma.instructorApplication.create.mockResolvedValue({
         id: 'app-3',
         userId: student.id,
-        qualifications: 'x'.repeat(25),
-        experience: 'y'.repeat(25),
-        motivation: 'z'.repeat(25),
+        ...applicationInput,
         status: InstructorApplicationStatus.PENDING,
         reviewedById: null,
         reviewedAt: null,
@@ -200,24 +177,24 @@ describe('InstructorApplicationsService', () => {
         updatedAt: new Date(),
       });
 
-      await service.submit(
-        student as never,
-        {
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
-          status: InstructorApplicationStatus.APPROVED,
-          reviewedById: 'evil',
-          userId: 'other-user',
-        } as never,
-      );
+      await service.submit(student as never, {
+        ...applicationInput,
+        status: InstructorApplicationStatus.APPROVED,
+        reviewedById: 'evil',
+        userId: 'other-user',
+      } as never);
 
       expect(prisma.instructorApplication.create).toHaveBeenCalledWith({
         data: {
           userId: student.id,
-          qualifications: 'x'.repeat(25),
-          experience: 'y'.repeat(25),
-          motivation: 'z'.repeat(25),
+          qualifications: applicationInput.qualifications,
+          experience: applicationInput.experience,
+          motivation: applicationInput.motivation,
+          specialty: 'Web development',
+          yearsExperience: 4,
+          portfolioUrl: null,
+          linkedInUrl: null,
+          phone: null,
           status: InstructorApplicationStatus.PENDING,
         },
       });
@@ -257,6 +234,7 @@ describe('InstructorApplicationsService', () => {
 
     it('approves atomically and elevates student to instructor', async () => {
       prisma.instructorApplication.findUnique.mockResolvedValue(pendingApp);
+      prisma.user.findUnique.mockResolvedValue({ headline: 'Kept', bio: 'Kept bio' });
       prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => {
         prisma.instructorApplication.updateMany.mockResolvedValue({ count: 1 });
         prisma.user.updateMany.mockResolvedValue({ count: 1 });
@@ -284,6 +262,49 @@ describe('InstructorApplicationsService', () => {
           status: UserAccountStatus.ACTIVE,
         },
         data: { role: UserRole.INSTRUCTOR },
+      });
+    });
+
+    it('copies specialty and an experience snippet when the instructor profile is empty', async () => {
+      const experience = 'Taught practical workshops for working engineers.';
+      prisma.instructorApplication.findUnique.mockResolvedValue({
+        ...pendingApp,
+        specialty: 'Data science',
+        experience,
+      });
+      prisma.user.findUnique.mockResolvedValue({ headline: null, bio: '   ' });
+      prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => {
+        prisma.instructorApplication.updateMany.mockResolvedValue({ count: 1 });
+        prisma.user.updateMany.mockResolvedValue({ count: 1 });
+        prisma.instructorApplication.findUniqueOrThrow.mockResolvedValue({
+          ...pendingApp,
+          specialty: 'Data science',
+          experience,
+          status: InstructorApplicationStatus.APPROVED,
+          reviewedById: admin.id,
+          applicant: {
+            id: 'student-1',
+            name: 'Sofia',
+            email: 'sofia@example.com',
+            role: UserRole.INSTRUCTOR,
+          },
+        });
+        return cb(prisma);
+      });
+
+      await service.approve('app-1', admin as never);
+
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'student-1',
+          role: UserRole.STUDENT,
+          status: UserAccountStatus.ACTIVE,
+        },
+        data: {
+          role: UserRole.INSTRUCTOR,
+          headline: 'Data science',
+          bio: experience,
+        },
       });
     });
 

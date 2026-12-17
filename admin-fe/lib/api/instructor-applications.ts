@@ -8,6 +8,11 @@ export type InstructorApplication = {
   qualifications: string;
   experience: string;
   motivation: string;
+  specialty: string;
+  yearsExperience: number;
+  portfolioUrl: string | null;
+  linkedInUrl: string | null;
+  phone: string | null;
   status: ApplicationStatus;
   reviewedById: string | null;
   reviewedAt: string | null;

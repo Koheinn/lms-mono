@@ -34,7 +34,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Update safe profile fields',
     description:
-      'Allows updating display name only. Role, status, email, and verification flags cannot be changed by the client.',
+      'Updates display name. Instructors may also set headline, bio, and avatarUrl. Role, status, email, and featuring flags cannot be changed here.',
   })
   @ApiOkResponse({ type: UserProfileDto })
   async updateMe(

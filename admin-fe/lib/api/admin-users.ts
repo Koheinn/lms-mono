@@ -20,6 +20,11 @@ export type AdminUser = {
   linkedProviders?: AdminLinkedProvider[];
   enrollmentCount?: number;
   coursesTaughtCount?: number;
+  headline: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  isFeatured: boolean;
+  featuredOrder: number | null;
 };
 
 export function listAdminUsers(input?: {
@@ -52,4 +57,20 @@ export function suspendAdminUser(id: string): Promise<AdminUser> {
 
 export function reactivateAdminUser(id: string): Promise<AdminUser> {
   return apiRequest<AdminUser>(`/admin/users/${id}/reactivate`, { method: "POST" });
+}
+
+export function updateFeaturedInstructor(
+  id: string,
+  input: {
+    isFeatured: boolean;
+    featuredOrder?: number;
+    headline?: string;
+    bio?: string;
+    avatarUrl?: string;
+  },
+): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/admin/users/${id}/featured`, {
+    method: "PATCH",
+    body: input,
+  });
 }

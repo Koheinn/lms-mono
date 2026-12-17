@@ -1,13 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CourseDifficulty } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   IsUrl,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 
@@ -59,4 +62,26 @@ export class CreateCourseDto {
   @MinLength(2)
   @MaxLength(16)
   language?: string;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    example: 0,
+    description: '0 is free self-enroll. A positive amount requires KPay screenshot approval.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9_999_999.99)
+  price?: number;
+
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'Phone or account name students should pay with KPay. Falls back to KPAY_ACCOUNT_HINT.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => emptyToUndefined(value))
+  @IsString()
+  @MaxLength(200)
+  kpayAccountHint?: string;
 }

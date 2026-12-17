@@ -200,6 +200,13 @@ export function ApplicationsBoard() {
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   <div>
+                    <p className="font-medium">Specialty</p>
+                    <p className="text-muted-foreground">
+                      {app.specialty || "—"} · {app.yearsExperience} years
+                      {app.phone ? ` · ${app.phone}` : ""}
+                    </p>
+                  </div>
+                  <div>
                     <p className="font-medium">Qualifications</p>
                     <p className="text-muted-foreground">{app.qualifications}</p>
                   </div>
@@ -267,6 +274,30 @@ export function ApplicationsBoard() {
               </DialogHeader>
 
               <div className="space-y-3 text-sm">
+                <div>
+                  <p className="font-medium">Specialty</p>
+                  <p className="text-muted-foreground">
+                    {selected.specialty || "—"} · {selected.yearsExperience} years
+                  </p>
+                </div>
+                {selected.phone ? (
+                  <div>
+                    <p className="font-medium">Phone</p>
+                    <p className="text-muted-foreground">{selected.phone}</p>
+                  </div>
+                ) : null}
+                {selected.portfolioUrl ? (
+                  <div>
+                    <p className="font-medium">Portfolio</p>
+                    <p className="break-all text-muted-foreground">{selected.portfolioUrl}</p>
+                  </div>
+                ) : null}
+                {selected.linkedInUrl ? (
+                  <div>
+                    <p className="font-medium">LinkedIn</p>
+                    <p className="break-all text-muted-foreground">{selected.linkedInUrl}</p>
+                  </div>
+                ) : null}
                 <div>
                   <p className="font-medium">Qualifications</p>
                   <p className="text-muted-foreground">{selected.qualifications}</p>

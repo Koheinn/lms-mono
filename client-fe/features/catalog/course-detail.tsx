@@ -10,6 +10,7 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { AuthMessage } from "@/features/auth/components/auth-message";
 import { PageShell } from "@/features/shared/page-shell";
 import { StatusBlock } from "@/features/shared/status-block";
+import { CoursePayment } from "@/features/payments/course-payment";
 import { VerifiedEmailNotice } from "@/features/shared/verified-email-notice";
 import { getCurriculum, type CurriculumDto } from "@/lib/api/curriculum";
 import { getPublishedCourse, type CourseDto } from "@/lib/api/courses";
@@ -103,6 +104,7 @@ export function CourseDetail() {
   const thumbnail =
     course?.thumbnailUrl && isSafeHttpUrl(course.thumbnailUrl) ? course.thumbnailUrl : null;
   const ownsCourse = Boolean(user && course && user.id === course.instructorId);
+  const paid = Boolean(course && Number(course.price) > 0);
 
   return (
     <PageShell
@@ -161,10 +163,19 @@ export function CourseDetail() {
               </p>
               <VerifiedEmailNotice />
               {actionError ? <AuthMessage>{actionError}</AuthMessage> : null}
+              {paid && isAuthenticated && user?.role === "STUDENT" && !enrolled ? (
+                <CoursePayment
+                  courseId={course.id}
+                  amountLabel={formatPrice(course.price)}
+                  hint={course.effectiveKpayHint}
+                  verified={Boolean(user.emailVerifiedAt)}
+                />
+              ) : null}
               <EnrollActions
                 slug={course.slug}
                 enrolled={enrolled}
                 pending={pending}
+                paid={paid}
                 role={user?.role ?? null}
                 authenticated={isAuthenticated}
                 verified={Boolean(user?.emailVerifiedAt)}
@@ -183,6 +194,7 @@ function EnrollActions({
   slug,
   enrolled,
   pending,
+  paid,
   role,
   authenticated,
   verified,
@@ -192,6 +204,7 @@ function EnrollActions({
   slug: string;
   enrolled: boolean;
   pending: boolean;
+  paid: boolean;
   role: string | null;
   authenticated: boolean;
   verified: boolean;
@@ -200,9 +213,14 @@ function EnrollActions({
 }) {
   if (enrolled) {
     return (
-      <Button className="w-full" render={<Link href={`/learn/${slug}`} />}>
-        Continue learning
-      </Button>
+      <div className="space-y-2">
+        <Button className="w-full" render={<Link href={`/learn/${slug}`} />}>
+          Continue learning
+        </Button>
+        <Button className="w-full" variant="outline" render={<Link href={`/learn/${slug}/exams`} />}>
+          Course exams
+        </Button>
+      </div>
     );
   }
   if (!authenticated) {
@@ -218,6 +236,7 @@ function EnrollActions({
     );
   }
   if (role === "STUDENT") {
+    if (paid) return null;
     return (
       <Button className="w-full" disabled={pending || !verified} onClick={onEnroll}>
         {pending ? "Enrolling…" : "Enroll for free"}

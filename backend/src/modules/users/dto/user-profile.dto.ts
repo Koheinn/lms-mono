@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { OAuthProvider, User, UserAccountStatus, UserRole } from '@prisma/client';
 import { AuthUserDto } from '../../auth/dto/auth-user.dto';
 
@@ -18,6 +18,15 @@ export class UserProfileDto extends AuthUserDto {
 
   @ApiProperty({ type: [LinkedProviderDto] })
   linkedProviders!: LinkedProviderDto[];
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  headline!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  bio!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  avatarUrl!: string | null;
 }
 
 export function toUserProfileDto(
@@ -38,5 +47,8 @@ export function toUserProfileDto(
       provider: account.provider,
       linkedAt: account.createdAt.toISOString(),
     })),
+    headline: user.headline ?? null,
+    bio: user.bio ?? null,
+    avatarUrl: user.avatarUrl ?? null,
   };
 }

@@ -20,6 +20,9 @@ export type LinkedProvider = {
 export type UserProfile = AuthUser & {
   hasPassword: boolean;
   linkedProviders: LinkedProvider[];
+  headline: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
 };
 
 export type SessionInfo = {

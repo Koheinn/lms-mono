@@ -37,6 +37,8 @@ export type AppConfig = {
   passwordResetPath: string;
   emailVerificationTtlMinutes: number;
   passwordResetTtlMinutes: number;
+  /** Platform KPay account hint when a course does not set its own. */
+  kpayAccountHint?: string;
 };
 
 function parseSameSite(value: string | undefined): CookieSameSite {
@@ -133,5 +135,6 @@ export default (): AppConfig => {
       process.env.PASSWORD_RESET_TTL_MINUTES,
       30,
     ),
+    kpayAccountHint: process.env.KPAY_ACCOUNT_HINT?.trim() || undefined,
   };
 };

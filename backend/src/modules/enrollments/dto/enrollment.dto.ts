@@ -45,6 +45,12 @@ export class EnrollmentDto {
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;
 
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
+  assignedById!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
+  paymentRequestId!: string | null;
+
   @ApiPropertyOptional({ type: EnrollmentStudentDto })
   student?: EnrollmentStudentDto;
 
@@ -66,6 +72,8 @@ export function toEnrollmentDto(enrollment: EnrollmentRecord): EnrollmentDto {
     enrolledAt: enrollment.enrolledAt.toISOString(),
     completedAt: enrollment.completedAt?.toISOString() ?? null,
     createdAt: enrollment.createdAt.toISOString(),
+    assignedById: enrollment.assignedById ?? null,
+    paymentRequestId: enrollment.paymentRequestId ?? null,
   };
 
   if (enrollment.student) {

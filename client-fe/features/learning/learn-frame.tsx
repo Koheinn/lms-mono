@@ -89,6 +89,9 @@ export function LearnFrame({
             ))}
           </nav>
         </StatusBlock>
+        <Button variant="outline" className="w-full" render={<Link href={`/learn/${slug}/exams`} />}>
+          Exams
+        </Button>
         <Button variant="outline" className="w-full" render={<Link href={`/courses/${slug}`} />}>
           Course details
         </Button>

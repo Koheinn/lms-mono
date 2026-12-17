@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import * as authApi from "@/lib/api/auth";
 import { getErrorMessage } from "@/lib/api/errors";
 import type { UserProfile } from "@/lib/api/types";
@@ -15,6 +16,9 @@ export function ProfilePanel() {
   const { refreshProfile, logout } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [name, setName] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +32,9 @@ export function ProfilePanel() {
       if (!cancelled && next) {
         setProfile(next);
         setName(next.name);
+        setHeadline(next.headline ?? "");
+        setBio(next.bio ?? "");
+        setAvatarUrl(next.avatarUrl ?? "");
       }
       if (!cancelled) setLoading(false);
     })();
@@ -42,7 +49,12 @@ export function ProfilePanel() {
     setMessage(null);
     setPending(true);
     try {
-      const next = await authApi.updateProfile({ name });
+      const next = await authApi.updateProfile({
+        name,
+        ...(profile?.role === "INSTRUCTOR" || profile?.role === "ADMIN"
+          ? { headline, bio, avatarUrl }
+          : {}),
+      });
       setProfile(next);
       setMessage("Profile updated.");
     } catch (err) {
@@ -108,6 +120,39 @@ export function ProfilePanel() {
             disabled={pending}
           />
         </div>
+        {profile.role === "INSTRUCTOR" || profile.role === "ADMIN" ? (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="headline">Headline</Label>
+              <Input
+                id="headline"
+                value={headline}
+                maxLength={160}
+                disabled={pending}
+                onChange={(event) => setHeadline(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bio">Bio</Label>
+              <Textarea
+                id="bio"
+                value={bio}
+                maxLength={4000}
+                disabled={pending}
+                onChange={(event) => setBio(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="avatar">Avatar URL</Label>
+              <Input
+                id="avatar"
+                value={avatarUrl}
+                disabled={pending}
+                onChange={(event) => setAvatarUrl(event.target.value)}
+              />
+            </div>
+          </>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : "Save changes"}

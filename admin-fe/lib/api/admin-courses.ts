@@ -23,6 +23,8 @@ export type AdminCourse = {
   description: string;
   thumbnailUrl: string | null;
   price: string;
+  kpayAccountHint: string | null;
+  effectiveKpayHint: string | null;
   difficulty: CourseDifficulty;
   language: string;
   status: CourseStatus;

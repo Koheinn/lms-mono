@@ -58,6 +58,35 @@ enum EnrollmentStatus {
   CANCELLED
 }
 
+enum PaymentRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ExamQuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+}
+
+enum ExamAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  INVALIDATED
+}
+
+enum ExamProctorEventType {
+  FOCUS_LOSS
+  TAB_SWITCH
+  FULLSCREEN_EXIT
+  COPY_PASTE
+  RIGHT_CLICK
+  HEARTBEAT
+  MEETING_JOINED
+  OTHER
+}
+
 /// Core identity. Password hashes are stored; never plaintext passwords.
 /// Public registration must set role=STUDENT in NestJS — never trust client role input.
 model User {
@@ -68,6 +97,13 @@ model User {
   role            UserRole          @default(STUDENT)
   status          UserAccountStatus @default(ACTIVE)
   emailVerifiedAt DateTime?         @map("email_verified_at") @db.Timestamptz(3)
+  /// Public instructor profile fields (used for featured instructors).
+  headline        String?
+  bio             String?           @db.Text
+  avatarUrl       String?           @map("avatar_url")
+  /// Admin-controlled homepage featuring for INSTRUCTOR accounts.
+  isFeatured      Boolean           @default(false) @map("is_featured")
+  featuredOrder   Int?              @map("featured_order")
   /// Bumped on password reset/change so previously issued access JWTs fail validation.
   tokenVersion    Int               @default(0) @map("token_version")
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -83,9 +119,14 @@ model User {
   coursesReviewed         Course[]                 @relation("CourseReviewer")
   enrollments             Enrollment[]
   auditLogs               AuditLog[]               @relation("AuditActor")
+  paymentRequests         PaymentRequest[]         @relation("PaymentStudent")
+  paymentReviews          PaymentRequest[]         @relation("PaymentReviewer")
+  examAttempts            ExamAttempt[]
+  enrollmentAssignments   Enrollment[]             @relation("EnrollmentAssignedBy")
 
   @@index([role])
   @@index([status])
+  @@index([isFeatured, featuredOrder])
   @@map("users")
 }
 
@@ -182,17 +223,23 @@ model RefreshSession {
 /// in the SQL migration (Prisma cannot express partial uniques in-schema).
 /// Self-review and role elevation are enforced in NestJS services — not via client input.
 model InstructorApplication {
-  id             String                      @id @default(uuid()) @db.Uuid
-  userId         String                      @map("user_id") @db.Uuid
-  qualifications String
-  experience     String
-  motivation     String
-  status         InstructorApplicationStatus @default(PENDING)
-  reviewedById   String?                     @map("reviewed_by_id") @db.Uuid
-  reviewedAt     DateTime?                   @map("reviewed_at") @db.Timestamptz(3)
-  reviewNotes    String?                     @map("review_notes")
-  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String                      @id @default(uuid()) @db.Uuid
+  userId           String                      @map("user_id") @db.Uuid
+  qualifications   String
+  experience       String
+  motivation       String
+  /// Teaching specialty / subject areas.
+  specialty        String                      @default("")
+  yearsExperience  Int                         @default(0) @map("years_experience")
+  portfolioUrl     String?                     @map("portfolio_url")
+  linkedInUrl      String?                     @map("linkedin_url")
+  phone            String?
+  status           InstructorApplicationStatus @default(PENDING)
+  reviewedById     String?                     @map("reviewed_by_id") @db.Uuid
+  reviewedAt       DateTime?                   @map("reviewed_at") @db.Timestamptz(3)
+  reviewNotes      String?                     @map("review_notes")
+  createdAt        DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   applicant User  @relation("InstructorApplicant", fields: [userId], references: [id], onDelete: Restrict)
   reviewer  User? @relation("InstructorReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -233,8 +280,10 @@ model Course {
   shortDescription String           @map("short_description")
   description      String
   thumbnailUrl     String?          @map("thumbnail_url")
-  /// Free-only in Phase 5; Decimal kept for future paid courses.
+  /// 0 = free self-enroll; >0 requires KPay screenshot payment + admin assignment.
   price            Decimal          @default(0) @db.Decimal(10, 2)
+  /// Optional KPay phone / account hint shown to students when paying.
+  kpayAccountHint  String?          @map("kpay_account_hint")
   difficulty       CourseDifficulty @default(BEGINNER)
   language         String           @default("en")
   status           CourseStatus     @default(DRAFT)
@@ -245,11 +294,13 @@ model Course {
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  instructor  User            @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Restrict)
-  category    CourseCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  reviewer    User?           @relation("CourseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  sections    CourseSection[]
-  enrollments Enrollment[]
+  instructor      User             @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Restrict)
+  category        CourseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  reviewer        User?            @relation("CourseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  sections        CourseSection[]
+  enrollments     Enrollment[]
+  paymentRequests PaymentRequest[]
+  exams           Exam[]
 
   @@index([instructorId])
   @@index([categoryId])
@@ -302,24 +353,171 @@ model CourseLesson {
 }
 
 model Enrollment {
-  id          String           @id @default(uuid()) @db.Uuid
-  studentId   String           @map("student_id") @db.Uuid
-  courseId    String           @map("course_id") @db.Uuid
-  status      EnrollmentStatus @default(ACTIVE)
-  enrolledAt  DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(3)
-  completedAt DateTime?        @map("completed_at") @db.Timestamptz(3)
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String           @id @default(uuid()) @db.Uuid
+  studentId        String           @map("student_id") @db.Uuid
+  courseId         String           @map("course_id") @db.Uuid
+  status           EnrollmentStatus @default(ACTIVE)
+  enrolledAt       DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(3)
+  completedAt      DateTime?        @map("completed_at") @db.Timestamptz(3)
+  /// Set when an admin assigns access after payment verification (or manual assign).
+  assignedById     String?          @map("assigned_by_id") @db.Uuid
+  paymentRequestId String?          @unique @map("payment_request_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  student  User             @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  course   Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  progress LessonProgress[]
+  student        User             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  course         Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  assignedBy     User?            @relation("EnrollmentAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  paymentRequest PaymentRequest?  @relation(fields: [paymentRequestId], references: [id], onDelete: SetNull)
+  progress       LessonProgress[]
+  examAttempts   ExamAttempt[]
 
   @@unique([studentId, courseId])
   @@index([courseId])
   @@index([studentId])
   @@index([status])
+  @@index([assignedById])
   @@map("enrollments")
+}
+
+/// Student submits KPay screenshot proof; admin approves and assigns enrollment.
+model PaymentRequest {
+  id              String               @id @default(uuid()) @db.Uuid
+  studentId       String               @map("student_id") @db.Uuid
+  courseId        String               @map("course_id") @db.Uuid
+  amount          Decimal              @db.Decimal(10, 2)
+  /// External image URL or data-URL (interim; prefer object storage later).
+  screenshotUrl   String               @map("screenshot_url") @db.Text
+  transactionNote String?              @map("transaction_note")
+  status          PaymentRequestStatus @default(PENDING)
+  reviewedById    String?              @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?            @map("reviewed_at") @db.Timestamptz(3)
+  reviewNotes     String?              @map("review_notes")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student  User         @relation("PaymentStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  course   Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  reviewer User?        @relation("PaymentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  enrollment Enrollment?
+
+  @@index([studentId])
+  @@index([courseId])
+  @@index([status, createdAt])
+  @@index([reviewedById])
+  @@map("payment_requests")
+}
+
+model Exam {
+  id                   String    @id @default(uuid()) @db.Uuid
+  courseId             String    @map("course_id") @db.Uuid
+  title                String
+  description          String?
+  durationMinutes      Int       @map("duration_minutes")
+  opensAt              DateTime? @map("opens_at") @db.Timestamptz(3)
+  closesAt             DateTime? @map("closes_at") @db.Timestamptz(3)
+  /// Zoom / Meet / Jitsi link used while students sit the exam.
+  proctorMeetingUrl    String?   @map("proctor_meeting_url")
+  shuffleQuestions     Boolean   @default(true) @map("shuffle_questions")
+  oneQuestionAtATime   Boolean   @default(true) @map("one_question_at_a_time")
+  requireFullscreen    Boolean   @default(true) @map("require_fullscreen")
+  maxFocusLosses       Int       @default(3) @map("max_focus_losses")
+  maxAttempts          Int       @default(1) @map("max_attempts")
+  passingScorePercent  Int       @default(60) @map("passing_score_percent")
+  isPublished          Boolean   @default(false) @map("is_published")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course    Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions ExamQuestion[]
+  attempts  ExamAttempt[]
+
+  @@index([courseId])
+  @@index([isPublished])
+  @@map("exams")
+}
+
+model ExamQuestion {
+  id            String           @id @default(uuid()) @db.Uuid
+  examId        String           @map("exam_id") @db.Uuid
+  type          ExamQuestionType
+  prompt        String           @db.Text
+  /// For MCQ/TF: array of option strings. Null for short answer.
+  options       Json?
+  /// Correct key(s). Never returned to students during an attempt.
+  correctAnswer Json             @map("correct_answer")
+  points        Int              @default(1)
+  position      Int
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam    Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers ExamAnswer[]
+
+  @@unique([examId, position])
+  @@index([examId])
+  @@map("exam_questions")
+}
+
+model ExamAttempt {
+  id                 String            @id @default(uuid()) @db.Uuid
+  examId             String            @map("exam_id") @db.Uuid
+  studentId          String            @map("student_id") @db.Uuid
+  enrollmentId       String            @map("enrollment_id") @db.Uuid
+  status             ExamAttemptStatus @default(IN_PROGRESS)
+  startedAt          DateTime          @default(now()) @map("started_at") @db.Timestamptz(3)
+  submittedAt        DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  expiresAt          DateTime          @map("expires_at") @db.Timestamptz(3)
+  scorePercent       Decimal?          @map("score_percent") @db.Decimal(5, 2)
+  focusLossCount     Int               @default(0) @map("focus_loss_count")
+  tabSwitchCount     Int               @default(0) @map("tab_switch_count")
+  fullscreenExitCount Int              @default(0) @map("fullscreen_exit_count")
+  questionOrder      Json?             @map("question_order")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam       Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student    User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  enrollment Enrollment         @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  answers    ExamAnswer[]
+  events     ExamProctorEvent[]
+
+  @@index([examId, studentId])
+  @@index([enrollmentId])
+  @@index([status])
+  @@map("exam_attempts")
+}
+
+model ExamAnswer {
+  id         String   @id @default(uuid()) @db.Uuid
+  attemptId  String   @map("attempt_id") @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  response   Json
+  isCorrect  Boolean? @map("is_correct")
+  pointsEarned Int?   @map("points_earned")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  attempt  ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+  @@map("exam_answers")
+}
+
+model ExamProctorEvent {
+  id        String               @id @default(uuid()) @db.Uuid
+  attemptId String               @map("attempt_id") @db.Uuid
+  type      ExamProctorEventType
+  metadata  Json?
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  attempt ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, createdAt])
+  @@index([type])
+  @@map("exam_proctor_events")
 }
 
 model LessonProgress {

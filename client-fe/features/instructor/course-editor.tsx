@@ -9,6 +9,7 @@ import { AuthMessage } from "@/features/auth/components/auth-message";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
   CourseForm,
+  courseToForm,
   toCourseWriteInput,
   validateCourseForm,
   type CourseFormValues,
@@ -56,15 +57,7 @@ export function CourseEditor() {
         if (signal?.aborted) return;
         setCourse(nextCourse);
         setCategories(nextCategories);
-        setValues({
-          title: nextCourse.title,
-          shortDescription: nextCourse.shortDescription,
-          description: nextCourse.description,
-          categoryId: nextCourse.categoryId,
-          thumbnailUrl: nextCourse.thumbnailUrl ?? "",
-          difficulty: nextCourse.difficulty,
-          language: nextCourse.language,
-        });
+        setValues(courseToForm(nextCourse));
       } catch (err) {
         if (isAbortError(err)) return;
         setLoadError(getErrorMessage(err, "Unable to load this course"));
@@ -88,15 +81,7 @@ export function CourseEditor() {
     try {
       const next = await action();
       setCourse(next);
-      setValues({
-        title: next.title,
-        shortDescription: next.shortDescription,
-        description: next.description,
-        categoryId: next.categoryId,
-        thumbnailUrl: next.thumbnailUrl ?? "",
-        difficulty: next.difficulty,
-        language: next.language,
-      });
+      setValues(courseToForm(next));
       setMessage(success);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to update this course"));

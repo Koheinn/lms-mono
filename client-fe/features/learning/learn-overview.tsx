@@ -28,11 +28,17 @@ export function LearnOverview() {
               {" · "}
               {clampPercent(progress?.percentComplete ?? 0)}%
             </p>
-            {nextLesson ? (
-              <Button render={<Link href={`/learn/${slug}/lessons/${nextLesson.id}`} />}>
-                {progress && progress.lessonsCompleted > 0 ? "Continue" : "Start"}: {nextLesson.title}
+            <div className="flex flex-wrap gap-2">
+              {nextLesson ? (
+                <Button render={<Link href={`/learn/${slug}/lessons/${nextLesson.id}`} />}>
+                  {progress && progress.lessonsCompleted > 0 ? "Continue" : "Start"}: {nextLesson.title}
+                </Button>
+              ) : null}
+              <Button variant="outline" render={<Link href={`/learn/${slug}/exams`} />}>
+                Exams
               </Button>
-            ) : (
+            </div>
+            {nextLesson ? null : (
               <p className="text-sm text-muted-foreground">
                 {progress?.status === "COMPLETED"
                   ? "You completed every lesson in this course."

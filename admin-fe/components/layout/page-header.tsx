@@ -30,18 +30,26 @@ export function PageHeader({
       {crumbs.length > 0 ? (
         <Breadcrumb>
           <BreadcrumbList>
-            {crumbs.map((crumb, index) => {
+            {crumbs.flatMap((crumb, index) => {
               const isLast = index === crumbs.length - 1;
-              return (
+              const nodes = [];
+              if (index > 0) {
+                nodes.push(
+                  <BreadcrumbSeparator key={`sep-${crumb.label}-${index}`} />,
+                );
+              }
+              nodes.push(
                 <BreadcrumbItem key={`${crumb.label}-${index}`}>
-                  {index > 0 ? <BreadcrumbSeparator /> : null}
                   {isLast || !crumb.href ? (
                     <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                   ) : (
-                    <BreadcrumbLink href={crumb.href}>{crumb.label}</BreadcrumbLink>
+                    <BreadcrumbLink href={crumb.href}>
+                      {crumb.label}
+                    </BreadcrumbLink>
                   )}
-                </BreadcrumbItem>
+                </BreadcrumbItem>,
               );
+              return nodes;
             })}
           </BreadcrumbList>
         </Breadcrumb>

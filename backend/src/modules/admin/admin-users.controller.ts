@@ -1,10 +1,12 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -22,6 +24,7 @@ import { CsrfOriginGuard } from '../auth/guards/csrf-origin.guard';
 import { AdminUsersService } from './admin-users.service';
 import { AdminUserDto } from './dto/admin-user.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
+import { UpdateFeaturedInstructorDto } from './dto/update-featured-instructor.dto';
 
 @ApiTags('admin-users')
 @ApiCookieAuth('lms_access')
@@ -68,5 +71,20 @@ export class AdminUsersController {
   @ApiOkResponse({ type: AdminUserDto })
   reactivate(@CurrentUser() actor: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.adminUsersService.reactivate(actor, id);
+  }
+
+  @Patch(':id/featured')
+  @ApiOperation({
+    summary: 'Feature or unfeature an instructor',
+    description:
+      'Admin only. The account must already be an instructor. Students cannot be featured. Headline, bio, and avatar are public profile fields.',
+  })
+  @ApiOkResponse({ type: AdminUserDto })
+  updateFeatured(
+    @CurrentUser() actor: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateFeaturedInstructorDto,
+  ) {
+    return this.adminUsersService.updateFeatured(actor, id, dto);
   }
 }

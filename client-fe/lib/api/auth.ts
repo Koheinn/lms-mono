@@ -56,7 +56,12 @@ export async function getProfile(): Promise<UserProfile> {
   return apiRequest<UserProfile>("/users/me");
 }
 
-export async function updateProfile(input: { name: string }): Promise<UserProfile> {
+export async function updateProfile(input: {
+  name?: string;
+  headline?: string;
+  bio?: string;
+  avatarUrl?: string;
+}): Promise<UserProfile> {
   return apiRequest<UserProfile>("/users/me", {
     method: "PATCH",
     body: input,

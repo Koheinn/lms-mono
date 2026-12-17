@@ -14,6 +14,7 @@ export function InstructorNav({ courseId }: { courseId?: string }) {
     links.push(
       { href: `/instructor/courses/${courseId}`, label: "Details", exact: true },
       { href: `/instructor/courses/${courseId}/curriculum`, label: "Curriculum", exact: true },
+      { href: `/instructor/courses/${courseId}/exams`, label: "Exams", exact: false },
       { href: `/instructor/courses/${courseId}/enrollments`, label: "Enrollments", exact: true },
     );
   }

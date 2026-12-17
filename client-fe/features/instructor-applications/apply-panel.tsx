@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -29,6 +30,11 @@ export function InstructorApplyPanel() {
   const [qualifications, setQualifications] = useState("");
   const [experience, setExperience] = useState("");
   const [motivation, setMotivation] = useState("");
+  const [specialty, setSpecialty] = useState("");
+  const [yearsExperience, setYearsExperience] = useState("0");
+  const [portfolioUrl, setPortfolioUrl] = useState("");
+  const [linkedInUrl, setLinkedInUrl] = useState("");
+  const [phone, setPhone] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,12 +61,21 @@ export function InstructorApplyPanel() {
     setError(null);
     setMessage(null);
 
+    const years = Number(yearsExperience);
     if (
       qualifications.trim().length < MIN_LEN ||
       experience.trim().length < MIN_LEN ||
       motivation.trim().length < MIN_LEN
     ) {
-      setError(`Each field must be at least ${MIN_LEN} characters.`);
+      setError(`Qualifications, experience, and motivation must each be at least ${MIN_LEN} characters.`);
+      return;
+    }
+    if (specialty.trim().length < 3) {
+      setError("Specialty must be at least 3 characters.");
+      return;
+    }
+    if (!Number.isInteger(years) || years < 0 || years > 50) {
+      setError("Years of experience must be a whole number from 0 to 50.");
       return;
     }
 
@@ -70,12 +85,22 @@ export function InstructorApplyPanel() {
         qualifications: qualifications.trim(),
         experience: experience.trim(),
         motivation: motivation.trim(),
+        specialty: specialty.trim(),
+        yearsExperience: years,
+        ...(portfolioUrl.trim() ? { portfolioUrl: portfolioUrl.trim() } : {}),
+        ...(linkedInUrl.trim() ? { linkedInUrl: linkedInUrl.trim() } : {}),
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
       });
       setApplication(created);
       setMessage("Application submitted. An administrator will review it.");
       setQualifications("");
       setExperience("");
       setMotivation("");
+      setSpecialty("");
+      setYearsExperience("0");
+      setPortfolioUrl("");
+      setLinkedInUrl("");
+      setPhone("");
       await refreshUser();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -165,6 +190,64 @@ export function InstructorApplyPanel() {
 
       {canSubmit ? (
         <form className="space-y-4" onSubmit={onSubmit} noValidate>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="specialty">Specialty</Label>
+              <Input
+                id="specialty"
+                value={specialty}
+                onChange={(e) => setSpecialty(e.target.value)}
+                maxLength={200}
+                disabled={pending}
+                required
+                minLength={3}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="years">Years of experience</Label>
+              <Input
+                id="years"
+                type="number"
+                min={0}
+                max={50}
+                step={1}
+                value={yearsExperience}
+                onChange={(e) => setYearsExperience(e.target.value)}
+                disabled={pending}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="portfolio">Portfolio URL</Label>
+              <Input
+                id="portfolio"
+                value={portfolioUrl}
+                onChange={(e) => setPortfolioUrl(e.target.value)}
+                placeholder="https://"
+                disabled={pending}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="linkedin">LinkedIn URL</Label>
+              <Input
+                id="linkedin"
+                value={linkedInUrl}
+                onChange={(e) => setLinkedInUrl(e.target.value)}
+                placeholder="https://"
+                disabled={pending}
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                maxLength={32}
+                disabled={pending}
+              />
+            </div>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="qualifications">Qualifications</Label>
             <Textarea

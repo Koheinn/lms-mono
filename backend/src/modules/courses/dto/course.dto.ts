@@ -53,8 +53,25 @@ export class CourseDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   thumbnailUrl!: string | null;
 
-  @ApiProperty({ example: '0.00', description: 'Phase 5 courses are free' })
+  @ApiProperty({
+    example: '0.00',
+    description: '0.00 is free self-enroll. A positive price requires an approved KPay payment.',
+  })
   price!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Course-specific KPay account hint, when the instructor set one.',
+  })
+  kpayAccountHint!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Course hint, or the platform KPAY_ACCOUNT_HINT when the course hint is empty.',
+  })
+  effectiveKpayHint!: string | null;
 
   @ApiProperty({ enum: CourseDifficulty })
   difficulty!: CourseDifficulty;
@@ -117,11 +134,15 @@ export function formatPrice(value: { toString(): string }): string {
 export function toCourseDto(
   course: CourseMapperInput,
   audience: 'public' | 'manage',
+  options?: { kpayFallback?: string | null },
 ): CourseDto {
   const lessonCount = course.sections.reduce(
     (sum, section) => sum + section._count.lessons,
     0,
   );
+
+  const kpayAccountHint = course.kpayAccountHint?.trim() || null;
+  const effectiveKpayHint = kpayAccountHint || options?.kpayFallback?.trim() || null;
 
   const dto: CourseDto = {
     id: course.id,
@@ -133,6 +154,8 @@ export function toCourseDto(
     description: course.description,
     thumbnailUrl: course.thumbnailUrl,
     price: formatPrice(course.price),
+    kpayAccountHint,
+    effectiveKpayHint,
     difficulty: course.difficulty,
     language: course.language,
     status: course.status,

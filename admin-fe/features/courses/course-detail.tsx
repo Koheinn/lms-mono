@@ -8,12 +8,14 @@ import { PageHeader } from "@/components/layout/page-header";
 import { InlineNotice, PanelMessage } from "@/components/shared/feedback";
 import { CourseStatusBadge } from "@/components/shared/status-badge";
 import { getAdminCourse, type AdminCourse } from "@/lib/api/admin-courses";
+import { listAdminCourseExams, type AdminExam } from "@/lib/api/exams";
 import { getErrorMessage, isAbortError } from "@/lib/api/errors";
 import { formatDateTime, formatEnumLabel } from "@/lib/format";
 import { CourseActionButtons } from "./course-actions";
 
 export function CourseDetail({ courseId }: { courseId: string }) {
   const [course, setCourse] = useState<AdminCourse | null>(null);
+  const [exams, setExams] = useState<AdminExam[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -27,6 +29,8 @@ export function CourseDetail({ courseId }: { courseId: string }) {
         const next = await getAdminCourse(courseId, signal);
         if (signal.aborted) return;
         setCourse(next);
+        const nextExams = await listAdminCourseExams(courseId, signal).catch(() => []);
+        if (!signal.aborted) setExams(nextExams);
       } catch (err) {
         if (signal.aborted || isAbortError(err)) return;
         setCourse(null);
@@ -103,6 +107,7 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                 <Field label="Difficulty">{formatEnumLabel(course.difficulty)}</Field>
                 <Field label="Language">{course.language}</Field>
                 <Field label="Price">{course.price}</Field>
+                <Field label="KPay hint">{course.kpayAccountHint || course.effectiveKpayHint || "—"}</Field>
                 <Field label="Sections">{course.sectionCount}</Field>
                 <Field label="Lessons">{course.lessonCount}</Field>
                 <Field label="Enrollments">{course.enrollmentCount}</Field>
@@ -114,6 +119,21 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                 </Field>
                 <Field label="Updated">{formatDateTime(course.updatedAt)}</Field>
               </dl>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Exams</p>
+                {exams.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No exams on this course.</p>
+                ) : (
+                  <ul className="space-y-2 text-sm">
+                    {exams.map((exam) => (
+                      <li key={exam.id} className="rounded-lg border px-3 py-2">
+                        {exam.title} · {exam.questionCount} questions · {exam.durationMinutes} min ·{" "}
+                        {exam.isPublished ? "published" : "draft"}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </CardContent>
           </Card>
         ) : null}

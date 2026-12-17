@@ -63,6 +63,20 @@ describe('EnrollmentsService', () => {
     });
   });
 
+  it('blocks self-enroll when the course has a price', async () => {
+    prisma.course.findUnique.mockResolvedValue({
+      id: 'course-1',
+      status: CourseStatus.PUBLISHED,
+      price: 25,
+    });
+    prisma.enrollment.findUnique.mockResolvedValue(null);
+
+    await expect(service.enroll(student as never, 'course-1')).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'PAYMENT_REQUIRED' }),
+    });
+    expect(prisma.enrollment.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a duplicate enrollment', async () => {
     prisma.course.findUnique.mockResolvedValue({ id: 'course-1', status: CourseStatus.PUBLISHED });
     prisma.enrollment.findUnique.mockResolvedValue({ id: 'enr-1' });

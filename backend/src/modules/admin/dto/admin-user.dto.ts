@@ -49,6 +49,21 @@ export class AdminUserDto {
 
   @ApiPropertyOptional()
   coursesTaughtCount?: number;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  headline!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  bio!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  avatarUrl!: string | null;
+
+  @ApiProperty()
+  isFeatured!: boolean;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  featuredOrder!: number | null;
 }
 
 export type AdminUserRecord = {
@@ -61,6 +76,11 @@ export type AdminUserRecord = {
   createdAt: Date;
   updatedAt: Date;
   passwordHash?: string | null;
+  headline?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  isFeatured?: boolean;
+  featuredOrder?: number | null;
   oauthAccounts?: Array<{ provider: OAuthProvider; createdAt: Date }>;
   _count?: { enrollments: number; coursesTaught: number };
 };
@@ -77,6 +97,11 @@ export function toAdminUserDto(user: AdminUserRecord): AdminUserDto {
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
     hasPassword: Boolean(user.passwordHash),
+    headline: user.headline ?? null,
+    bio: user.bio ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    isFeatured: user.isFeatured ?? false,
+    featuredOrder: user.featuredOrder ?? null,
   };
 
   if (user.oauthAccounts) {

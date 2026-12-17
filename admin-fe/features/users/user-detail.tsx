@@ -4,12 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/page-header";
 import { InlineNotice, PanelMessage } from "@/components/shared/feedback";
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
 import { useAuth } from "@/features/auth/auth-provider";
 import { getErrorMessage, isAbortError } from "@/lib/api/errors";
-import { getAdminUser, type AdminUser } from "@/lib/api/admin-users";
+import { getAdminUser, updateFeaturedInstructor, type AdminUser } from "@/lib/api/admin-users";
 import { formatDateTime, formatEnumLabel } from "@/lib/format";
 import { UserStatusDialog } from "./user-status-dialog";
 
@@ -23,6 +26,12 @@ export function UserDetail({ userId }: { userId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [action, setAction] = useState<StatusAction | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [isFeatured, setIsFeatured] = useState(false);
+  const [featuredOrder, setFeaturedOrder] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [featurePending, setFeaturePending] = useState(false);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -32,6 +41,11 @@ export function UserDetail({ userId }: { userId: string }) {
         const next = await getAdminUser(userId, signal);
         if (signal.aborted) return;
         setUser(next);
+        setIsFeatured(next.isFeatured);
+        setFeaturedOrder(next.featuredOrder == null ? "" : String(next.featuredOrder));
+        setHeadline(next.headline ?? "");
+        setBio(next.bio ?? "");
+        setAvatarUrl(next.avatarUrl ?? "");
       } catch (err) {
         if (signal.aborted || isAbortError(err)) return;
         setUser(null);
@@ -114,6 +128,78 @@ export function UserDetail({ userId }: { userId: string }) {
                     : "None"}
                 </Field>
               </dl>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {user?.role === "INSTRUCTOR" ? (
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Featured instructor</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setFeaturePending(true);
+                  setError(null);
+                  setMessage(null);
+                  void updateFeaturedInstructor(user.id, {
+                    isFeatured,
+                    ...(featuredOrder.trim() ? { featuredOrder: Number(featuredOrder) } : {}),
+                    headline,
+                    bio,
+                    avatarUrl,
+                  })
+                    .then((updated) => {
+                      setUser(updated);
+                      setMessage(
+                        updated.isFeatured
+                          ? "Instructor is featured on the public homepage."
+                          : "Instructor was removed from the featured list.",
+                      );
+                    })
+                    .catch((err: unknown) => {
+                      setError(getErrorMessage(err, "Unable to update featuring"));
+                    })
+                    .finally(() => setFeaturePending(false));
+                }}
+              >
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={isFeatured}
+                    onChange={(event) => setIsFeatured(event.target.checked)}
+                  />
+                  Show on the homepage
+                </label>
+                <div className="space-y-2">
+                  <Label htmlFor="featured-order">Order</Label>
+                  <Input
+                    id="featured-order"
+                    type="number"
+                    min={0}
+                    value={featuredOrder}
+                    onChange={(event) => setFeaturedOrder(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="headline">Headline</Label>
+                  <Input id="headline" value={headline} maxLength={160} onChange={(event) => setHeadline(event.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bio">Bio</Label>
+                  <Textarea id="bio" value={bio} maxLength={4000} onChange={(event) => setBio(event.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="avatar">Avatar URL</Label>
+                  <Input id="avatar" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} />
+                </div>
+                <Button type="submit" disabled={featurePending}>
+                  {featurePending ? "Saving…" : "Save featured profile"}
+                </Button>
+              </form>
             </CardContent>
           </Card>
         ) : null}

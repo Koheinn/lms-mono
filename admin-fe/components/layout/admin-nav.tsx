@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Tags,
   Users,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/users", label: "Users", icon: Users },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/payment-requests", label: "Payments", icon: Wallet },
   { href: "/categories", label: "Categories", icon: Tags },
   {
     href: "/instructor-applications",

@@ -12,9 +12,12 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { CurriculumModule } from './modules/curriculum/curriculum.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
+import { ExamsModule } from './modules/exams/exams.module';
 import { HealthModule } from './modules/health/health.module';
 import { InstructorApplicationsModule } from './modules/instructor-applications/instructor-applications.module';
+import { InstructorsModule } from './modules/instructors/instructors.module';
 import { LearningModule } from './modules/learning/learning.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -46,6 +49,9 @@ import { PrismaModule } from './prisma/prisma.module';
     CoursesModule,
     CurriculumModule,
     EnrollmentsModule,
+    PaymentsModule,
+    ExamsModule,
+    InstructorsModule,
     LearningModule,
     AdminModule,
     HealthModule,

@@ -25,7 +25,7 @@ import { InlineNotice, Pager, PanelMessage } from "@/components/shared/feedback"
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
 import { useAuth } from "@/features/auth/auth-provider";
 import { getErrorMessage, isAbortError } from "@/lib/api/errors";
-import { listAdminUsers, type AdminUser } from "@/lib/api/admin-users";
+import { listAdminUsers, updateFeaturedInstructor, type AdminUser } from "@/lib/api/admin-users";
 import type { UserAccountStatus, UserRole } from "@/lib/api/types";
 import { formatDate, initials } from "@/lib/format";
 import { UserStatusDialog } from "./user-status-dialog";
@@ -52,6 +52,7 @@ export function UsersTable({ initialRole = "ALL" }: { initialRole?: RoleFilter }
   const [reloadKey, setReloadKey] = useState(0);
   const [target, setTarget] = useState<AdminUser | null>(null);
   const [action, setAction] = useState<StatusAction | null>(null);
+  const [featureId, setFeatureId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -196,7 +197,12 @@ export function UsersTable({ initialRole = "ALL" }: { initialRole?: RoleFilter }
                       </div>
                     </TableCell>
                     <TableCell>
-                      <RoleBadge role={user.role} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <RoleBadge role={user.role} />
+                        {user.isFeatured ? (
+                          <span className="text-xs font-medium text-primary">Featured</span>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <UserStatusBadge status={user.status} />
@@ -213,6 +219,34 @@ export function UsersTable({ initialRole = "ALL" }: { initialRole?: RoleFilter }
                         >
                           View
                         </Button>
+                        {user.role === "INSTRUCTOR" ? (
+                          <Button
+                            size="sm"
+                            variant={user.isFeatured ? "secondary" : "outline"}
+                            disabled={featureId === user.id}
+                            onClick={() => {
+                              setFeatureId(user.id);
+                              setError(null);
+                              void updateFeaturedInstructor(user.id, {
+                                isFeatured: !user.isFeatured,
+                              })
+                                .then(() => {
+                                  setMessage(
+                                    user.isFeatured
+                                      ? `${user.name} is no longer featured.`
+                                      : `${user.name} is featured.`,
+                                  );
+                                  setReloadKey((value) => value + 1);
+                                })
+                                .catch((err: unknown) => {
+                                  setError(getErrorMessage(err, "Unable to update featuring"));
+                                })
+                                .finally(() => setFeatureId(null));
+                            }}
+                          >
+                            {user.isFeatured ? "Unfeature" : "Feature"}
+                          </Button>
+                        ) : null}
                         {isSelf ? (
                           <span className="self-center text-xs text-muted-foreground">
                             Your account

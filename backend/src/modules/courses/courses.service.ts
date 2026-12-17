@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   CourseStatus,
   UserRole,
@@ -16,6 +17,7 @@ import type { PaginatedResult } from '../../common/dto/pagination-query.dto';
 import { paginateMeta, paginationArgs } from '../../common/dto/pagination-query.dto';
 import { isUniqueViolation } from '../../common/utils/prisma-error.util';
 import { uniqueSlug } from '../../common/utils/slug.util';
+import type { AppConfig } from '../../config/configuration';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toCourseDto, type CourseDto, type CourseMapperInput } from './dto/course.dto';
@@ -44,6 +46,7 @@ export class CoursesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService,
   ) {}
 
   async listPublished(
@@ -64,7 +67,7 @@ export class CoursesService {
     if (!course || course.status !== CourseStatus.PUBLISHED) {
       throw this.courseNotFound();
     }
-    return toCourseDto(course, 'public');
+    return this.present(course, 'public');
   }
 
   async listForInstructor(
@@ -90,7 +93,7 @@ export class CoursesService {
     if (course.instructorId !== user.id) {
       throw this.notOwner();
     }
-    return toCourseDto(course, 'manage');
+    return this.present(course, 'manage');
   }
 
   async create(user: User, dto: CreateCourseDto): Promise<CourseDto> {
@@ -113,7 +116,8 @@ export class CoursesService {
             shortDescription,
             description,
             thumbnailUrl: this.nullableText(dto.thumbnailUrl),
-            price: 0,
+            price: dto.price ?? 0,
+            kpayAccountHint: this.nullableText(dto.kpayAccountHint),
             difficulty: dto.difficulty,
             language: dto.language?.trim() || 'en',
             status: CourseStatus.DRAFT,
@@ -129,7 +133,7 @@ export class CoursesService {
         });
         return row;
       });
-      return toCourseDto(created, 'manage');
+      return this.present(created, 'manage');
     } catch (error) {
       this.rethrowSlugConflict(error);
     }
@@ -138,7 +142,7 @@ export class CoursesService {
   async update(user: User, courseId: string, dto: UpdateCourseDto): Promise<CourseDto> {
     this.assertInstructor(user);
     const existing = await this.getOwnedEditableCourse(courseId, user.id);
-    const data: Prisma.CourseUncheckedUpdateManyInput = { price: 0 };
+    const data: Prisma.CourseUncheckedUpdateManyInput = {};
 
     if (dto.title !== undefined) {
       const title = dto.title.trim();
@@ -193,8 +197,14 @@ export class CoursesService {
       }
       data.language = language;
     }
+    if (dto.price !== undefined) {
+      data.price = dto.price;
+    }
+    if (dto.kpayAccountHint !== undefined) {
+      data.kpayAccountHint = this.nullableText(dto.kpayAccountHint);
+    }
 
-    const changed = Object.keys(data).filter((key) => key !== 'price');
+    const changed = Object.keys(data);
     if (changed.length === 0) {
       throw new BadRequestException({
         code: 'NO_UPDATABLE_FIELDS',
@@ -230,7 +240,7 @@ export class CoursesService {
           include: courseInclude(),
         });
       });
-      return toCourseDto(updated, 'manage');
+        return this.present(updated, 'manage');
     } catch (error) {
       this.rethrowSlugConflict(error);
     }
@@ -311,7 +321,7 @@ export class CoursesService {
     if (!course) {
       throw this.courseNotFound();
     }
-    return toCourseDto(course, 'manage');
+    return this.present(course, 'manage');
   }
 
   async approve(reviewer: User, courseId: string): Promise<CourseDto> {
@@ -370,7 +380,7 @@ export class CoursesService {
       });
     });
 
-    return toCourseDto(updated, 'manage');
+    return this.present(updated, 'manage');
   }
 
   /**
@@ -426,7 +436,6 @@ export class CoursesService {
             reviewedById: reviewer.id,
             reviewedAt: now,
             rejectionReason: null,
-            price: 0,
           }
         : {
             status: CourseStatus.REJECTED,
@@ -459,7 +468,7 @@ export class CoursesService {
       });
     });
 
-    return toCourseDto(updated, 'manage');
+    return this.present(updated, 'manage');
   }
 
   private async transitionOwned(input: {
@@ -486,7 +495,6 @@ export class CoursesService {
         },
         data: {
           status: input.to,
-          price: 0,
           ...input.data,
         },
       });
@@ -509,7 +517,7 @@ export class CoursesService {
       });
     });
 
-    return toCourseDto(updated, 'manage');
+    return this.present(updated, 'manage');
   }
 
   private async requireOwned(user: User, courseId: string): Promise<Course> {
@@ -553,7 +561,7 @@ export class CoursesService {
     ]);
 
     return {
-      data: rows.map((row) => toCourseDto(row, audience)),
+      data: rows.map((row) => this.present(row, audience)),
       meta: paginateMeta(totalItems, page, pageSize),
     };
   }
@@ -625,6 +633,12 @@ export class CoursesService {
         message: 'Title, short description, and description are required',
       });
     }
+  }
+
+  private present(course: CourseMapperInput, audience: 'public' | 'manage'): CourseDto {
+    return toCourseDto(course, audience, {
+      kpayFallback: this.config.get<AppConfig['kpayAccountHint']>('kpayAccountHint') ?? null,
+    });
   }
 
   private nullableText(value: string | undefined): string | null {

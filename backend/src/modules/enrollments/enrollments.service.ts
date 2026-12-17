@@ -19,6 +19,17 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { toEnrollmentDto, type EnrollmentDto } from './dto/enrollment.dto';
 import type { ListEnrollmentsQueryDto } from './dto/list-enrollments.query.dto';
 
+export function isPaidPrice(price: unknown): boolean {
+  if (price == null) return false;
+  const numeric =
+    typeof price === 'number'
+      ? price
+      : typeof price === 'string'
+        ? Number(price)
+        : Number(String(price));
+  return Number.isFinite(numeric) && numeric > 0;
+}
+
 const enrollmentInclude = {
   student: { select: { id: true, name: true, email: true } },
   course: { select: { id: true, title: true, slug: true, instructorId: true } },
@@ -44,7 +55,7 @@ export class EnrollmentsService {
 
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, price: true },
     });
     if (!course) {
       throw new NotFoundException({
@@ -67,6 +78,13 @@ export class EnrollmentsService {
       throw new ConflictException({
         code: 'ALREADY_ENROLLED',
         message: 'You are already enrolled in this course',
+      });
+    }
+
+    if (isPaidPrice(course.price)) {
+      throw new ConflictException({
+        code: 'PAYMENT_REQUIRED',
+        message: 'This course requires an approved KPay payment before enrollment',
       });
     }
 

@@ -39,7 +39,8 @@ export class EnrollmentsController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Enroll in a published course',
-    description: 'Students only. A learner can enroll once per course. Price is not charged.',
+    description:
+      'Students only. Free courses (price 0) enroll directly. Paid courses return PAYMENT_REQUIRED so the learner submits a KPay screenshot instead.',
   })
   @ApiCreatedResponse({ type: EnrollmentDto })
   enroll(

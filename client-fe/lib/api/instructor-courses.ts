@@ -11,6 +11,8 @@ export type CourseWriteInput = {
   thumbnailUrl?: string;
   difficulty?: CourseDifficulty;
   language?: string;
+  price?: number;
+  kpayAccountHint?: string;
 };
 
 export type ListInstructorCoursesQuery = {

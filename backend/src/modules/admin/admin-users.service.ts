@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -16,6 +17,7 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toAdminUserDto, type AdminUserDto } from './dto/admin-user.dto';
 import type { ListUsersQueryDto } from './dto/list-users.query.dto';
+import type { UpdateFeaturedInstructorDto } from './dto/update-featured-instructor.dto';
 
 const userSelect = {
   id: true,
@@ -27,6 +29,11 @@ const userSelect = {
   createdAt: true,
   updatedAt: true,
   passwordHash: true,
+  headline: true,
+  bio: true,
+  avatarUrl: true,
+  isFeatured: true,
+  featuredOrder: true,
 } satisfies Prisma.UserSelect;
 
 @Injectable()
@@ -100,6 +107,94 @@ export class AdminUsersService {
 
   async reactivate(actor: User, userId: string): Promise<AdminUserDto> {
     return this.setStatus(actor, userId, UserAccountStatus.ACTIVE, 'user.reactivate');
+  }
+
+  async updateFeatured(
+    actor: User,
+    userId: string,
+    dto: UpdateFeaturedInstructorDto,
+  ): Promise<AdminUserDto> {
+    if (actor.role !== UserRole.ADMIN) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'You do not have permission to access this resource',
+      });
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'User not found',
+      });
+    }
+    if (existing.role !== UserRole.INSTRUCTOR) {
+      throw new ConflictException({
+        code: 'NOT_AN_INSTRUCTOR',
+        message: 'Only instructor accounts can be featured',
+      });
+    }
+
+    const data: Prisma.UserUpdateInput = {
+      isFeatured: dto.isFeatured,
+    };
+    if (dto.featuredOrder !== undefined) {
+      data.featuredOrder = dto.featuredOrder;
+    }
+    if (dto.headline !== undefined) {
+      data.headline = dto.headline.trim() || null;
+    }
+    if (dto.bio !== undefined) {
+      data.bio = dto.bio.trim() || null;
+    }
+    if (dto.avatarUrl !== undefined) {
+      data.avatarUrl = this.optionalAvatarUrl(dto.avatarUrl);
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.user.update({
+        where: { id: userId },
+        data,
+        select: userSelect,
+      });
+      await this.audit.recordInTx(tx, {
+        actorId: actor.id,
+        action: 'user.feature',
+        entityType: 'User',
+        entityId: userId,
+        metadata: {
+          isFeatured: dto.isFeatured,
+          featuredOrder: dto.featuredOrder ?? null,
+        },
+      });
+      return row;
+    });
+
+    return toAdminUserDto(updated);
+  }
+
+  private optionalAvatarUrl(value: string): string | null {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new BadRequestException({
+        code: 'INVALID_AVATAR_URL',
+        message: 'Avatar must be an http(s) URL',
+      });
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new BadRequestException({
+        code: 'INVALID_AVATAR_URL',
+        message: 'Avatar must be an http(s) URL',
+      });
+    }
+    return trimmed;
   }
 
   private async setStatus(

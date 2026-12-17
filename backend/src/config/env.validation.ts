@@ -8,6 +8,7 @@ import {
   IsString,
   IsUrl,
   Max,
+  MaxLength,
   Min,
   MinLength,
   validateSync,
@@ -174,6 +175,16 @@ class EnvironmentVariables {
   @Min(1)
   @Max(1440)
   PASSWORD_RESET_TTL_MINUTES = 30;
+
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  KPAY_ACCOUNT_HINT?: string;
 }
 
 function toNumberOrUndefined(value: unknown): number | undefined {
@@ -215,6 +226,7 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     CLIENT_APP_URL: config.CLIENT_APP_URL,
     EMAIL_VERIFICATION_PATH: config.EMAIL_VERIFICATION_PATH,
     PASSWORD_RESET_PATH: config.PASSWORD_RESET_PATH,
+    KPAY_ACCOUNT_HINT: config.KPAY_ACCOUNT_HINT,
   };
 
   const port = toNumberOrUndefined(config.BACKEND_PORT);

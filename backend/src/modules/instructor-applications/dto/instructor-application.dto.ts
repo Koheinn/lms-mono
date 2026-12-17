@@ -36,6 +36,21 @@ export class InstructorApplicationDto {
   @ApiProperty()
   motivation!: string;
 
+  @ApiProperty()
+  specialty!: string;
+
+  @ApiProperty()
+  yearsExperience!: number;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  portfolioUrl!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  linkedInUrl!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  phone!: string | null;
+
   @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'] })
   status!: InstructorApplicationStatus;
 
@@ -70,6 +85,11 @@ export function toInstructorApplicationDto(
     qualifications: application.qualifications,
     experience: application.experience,
     motivation: application.motivation,
+    specialty: application.specialty ?? '',
+    yearsExperience: application.yearsExperience ?? 0,
+    portfolioUrl: application.portfolioUrl ?? null,
+    linkedInUrl: application.linkedInUrl ?? null,
+    phone: application.phone ?? null,
     status: application.status,
     reviewedById: application.reviewedById,
     reviewedAt: application.reviewedAt?.toISOString() ?? null,

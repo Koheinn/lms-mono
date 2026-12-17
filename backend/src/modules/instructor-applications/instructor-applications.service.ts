@@ -9,6 +9,7 @@ import {
   InstructorApplicationStatus,
   UserAccountStatus,
   UserRole,
+  type Prisma,
   type User,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -55,12 +56,24 @@ export class InstructorApplicationsService {
     const qualifications = dto.qualifications.trim();
     const experience = dto.experience.trim();
     const motivation = dto.motivation.trim();
-    if (!qualifications || !experience || !motivation) {
+    const specialty = dto.specialty?.trim() ?? '';
+    if (!qualifications || !experience || !motivation || specialty.length < 3) {
       throw new BadRequestException({
         code: 'INVALID_APPLICATION',
-        message: 'Qualifications, experience, and motivation are required',
+        message: 'Qualifications, experience, motivation, and specialty are required',
       });
     }
+    if (
+      !Number.isInteger(dto.yearsExperience) ||
+      dto.yearsExperience < 0 ||
+      dto.yearsExperience > 50
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_APPLICATION',
+        message: 'Years of experience must be a whole number from 0 to 50',
+      });
+    }
+    const phone = this.optionalPhone(dto.phone);
 
     const existingPending = await this.prisma.instructorApplication.findFirst({
       where: {
@@ -95,6 +108,11 @@ export class InstructorApplicationsService {
           qualifications,
           experience,
           motivation,
+          specialty,
+          yearsExperience: dto.yearsExperience,
+          portfolioUrl: this.optionalText(dto.portfolioUrl),
+          linkedInUrl: this.optionalText(dto.linkedInUrl),
+          phone,
           status: InstructorApplicationStatus.PENDING,
         },
       });
@@ -229,13 +247,29 @@ export class InstructorApplicationsService {
         });
       }
 
+      const applicant = await tx.user.findUnique({
+        where: { id: existing.userId },
+        select: { headline: true, bio: true },
+      });
+      const profile: Prisma.UserUpdateManyMutationInput = {
+        role: UserRole.INSTRUCTOR,
+      };
+      const headline = (existing.specialty ?? '').trim().slice(0, 160);
+      const bioSnippet = (existing.experience ?? '').trim().slice(0, 280);
+      if (headline && !applicant?.headline?.trim()) {
+        profile.headline = headline;
+      }
+      if (bioSnippet && !applicant?.bio?.trim()) {
+        profile.bio = bioSnippet;
+      }
+
       const roleUpdate = await tx.user.updateMany({
         where: {
           id: existing.userId,
           role: UserRole.STUDENT,
           status: UserAccountStatus.ACTIVE,
         },
-        data: { role: UserRole.INSTRUCTOR },
+        data: profile,
       });
 
       if (roleUpdate.count !== 1) {
@@ -323,6 +357,23 @@ export class InstructorApplicationsService {
     });
 
     return toInstructorApplicationDto(updated, { includeApplicant: true });
+  }
+
+  private optionalText(value: string | undefined): string | null {
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : null;
+  }
+
+  private optionalPhone(value: string | undefined): string | null {
+    const trimmed = value?.trim() ?? '';
+    if (!trimmed) return null;
+    if (!/^\+?[0-9][0-9\s().-]{5,31}$/.test(trimmed)) {
+      throw new BadRequestException({
+        code: 'INVALID_APPLICATION',
+        message: 'Phone must be 6–32 characters and contain only digits and phone punctuation',
+      });
+    }
+    return trimmed;
   }
 
   private assertAdminReviewer(reviewer: User): void {

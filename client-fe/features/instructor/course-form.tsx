@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CategoryDto } from "@/lib/api/categories";
-import type { CourseDifficulty } from "@/lib/api/courses";
+import type { CourseDifficulty, CourseDto } from "@/lib/api/courses";
 import type { CourseWriteInput } from "@/lib/api/instructor-courses";
 import { isSafeHttpUrl } from "@/lib/catalog/display";
 
@@ -18,6 +18,8 @@ export type CourseFormValues = {
   thumbnailUrl: string;
   difficulty: CourseDifficulty;
   language: string;
+  price: string;
+  kpayAccountHint: string;
 };
 
 export const emptyCourseForm = (categoryId = ""): CourseFormValues => ({
@@ -28,7 +30,23 @@ export const emptyCourseForm = (categoryId = ""): CourseFormValues => ({
   thumbnailUrl: "",
   difficulty: "BEGINNER",
   language: "en",
+  price: "0",
+  kpayAccountHint: "",
 });
+
+export function courseToForm(course: CourseDto): CourseFormValues {
+  return {
+    title: course.title,
+    shortDescription: course.shortDescription,
+    description: course.description,
+    categoryId: course.categoryId,
+    thumbnailUrl: course.thumbnailUrl ?? "",
+    difficulty: course.difficulty,
+    language: course.language,
+    price: course.price,
+    kpayAccountHint: course.kpayAccountHint ?? "",
+  };
+}
 
 export function validateCourseForm(values: CourseFormValues): string | null {
   const title = values.title.trim();
@@ -48,6 +66,13 @@ export function validateCourseForm(values: CourseFormValues): string | null {
   if (thumbnail && (!isSafeHttpUrl(thumbnail) || thumbnail.length > 2000)) {
     return "Thumbnail must be an http(s) URL.";
   }
+  const price = values.price.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(price)) {
+    return "Price must be 0 or a positive amount with up to 2 decimal places.";
+  }
+  if (values.kpayAccountHint.trim().length > 200) {
+    return "KPay account hint must be 200 characters or fewer.";
+  }
   return null;
 }
 
@@ -60,6 +85,8 @@ export function toCourseWriteInput(values: CourseFormValues): CourseWriteInput {
     categoryId: values.categoryId,
     difficulty: values.difficulty,
     language: values.language.trim(),
+    price: Number(values.price.trim()),
+    kpayAccountHint: values.kpayAccountHint.trim(),
     ...(thumbnail ? { thumbnailUrl: thumbnail } : {}),
   };
 }
@@ -175,6 +202,31 @@ export function CourseForm({
             placeholder="https://"
             disabled={locked}
             onChange={(event) => onChange({ ...values, thumbnailUrl: event.target.value })}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="course-price">Price</Label>
+          <Input
+            id="course-price"
+            inputMode="decimal"
+            value={values.price}
+            disabled={locked}
+            onChange={(event) => onChange({ ...values, price: event.target.value })}
+            required
+          />
+          <p className="text-xs text-muted-foreground">
+            0 lets students enroll themselves. A price above 0 requires a KPay screenshot and admin approval.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="course-kpay">KPay account hint</Label>
+          <Input
+            id="course-kpay"
+            value={values.kpayAccountHint}
+            maxLength={200}
+            placeholder="09xxxxxxxxx (KPay)"
+            disabled={locked}
+            onChange={(event) => onChange({ ...values, kpayAccountHint: event.target.value })}
           />
         </div>
       </div>

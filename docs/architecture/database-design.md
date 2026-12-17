@@ -357,3 +357,15 @@ Implemented in migration `20261207140000_course_domain_phase5`:
 - Category delete is restricted while courses reference it (app soft-deactivates)
 
 **Moderation policy:** editable in `DRAFT`/`REJECTED` only; `PUBLISHED` edits require unpublish → re-submit → admin approve (ADR-013).
+
+## Payments, exams, featured instructors
+
+Migration `20261217120000_payments_exams_featured`:
+
+| Model | Notes |
+|-------|-------|
+| `PaymentRequest` | KPay screenshot proof; admin approve creates `Enrollment` with `assignedById` |
+| `Exam` / `ExamQuestion` / `ExamAttempt` / `ExamAnswer` / `ExamProctorEvent` | Timed exams with meeting URL proctoring and focus/tab/fullscreen telemetry |
+| `User` profile | `headline`, `bio`, `avatarUrl`, `isFeatured`, `featuredOrder` for homepage featuring |
+
+Paid courses (`price > 0`) block self-enroll (`PAYMENT_REQUIRED`). Free courses still self-enroll.
